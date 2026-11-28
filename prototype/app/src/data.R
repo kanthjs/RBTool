@@ -70,6 +70,10 @@ guess_col <- function(cols, rx, avoid = character(), default = "") {
   if (length(m)) m[1] else default
 }
 numeric_like <- function(d) names(d)[vapply(d, function(v) { x <- suppressWarnings(as.numeric(as.character(v))); mean(!is.na(x)) > 0.8 }, NA)]
+# numeric columns for the trait list, with names of design columns (block, rep, row, plot, ...) last, so that a
+# numbered block column such as "Blk" is not preselected as the trait
+design_col_rx <- "block|blk|^rep|^row|^col|^env|site|loc|trial|season|year|^gen|entry|^line|variet|cultivar|clone|plot|^id$|^no$|^n$"
+trait_cols <- function(d) { num <- numeric_like(d); des <- grepl(design_col_rx, num, ignore.case = TRUE); c(num[!des], num[des]) }
 
 # a select input for one role, preset from the example or guessed from the column names
 role_select <- function(id, label, cols, preset, rx, avoid = character(), optional = FALSE, multiple = FALSE) {

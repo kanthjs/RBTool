@@ -15,6 +15,14 @@ pb_null_if_empty <- function(x) if (pb_empty(x)) NULL else x
 pb_num <- function(x) suppressWarnings(as.numeric(as.character(x)))
 pb_harmonic <- function(n) { n <- n[n > 0]; 1 / mean(1 / n) }
 
+# Stop with a plain message, before lme4 / lm do with theirs, when a design factor (block, replicate, row, column)
+# has a single level: then there is no replication to estimate the error from.
+pb_need_levels <- function(d, vars, where = NULL, labels = vars) {
+  for (i in seq_along(vars)) if (nlevels(droplevels(factor(d[[vars[i]]]))) < 2)
+    stop(sprintf("Column %s has only one level%s, so there is no replication. The analysis needs at least two levels of it (e.g. two blocks or replicates)%s.",
+                 labels[i], if (length(where)) paste0(" in environment ", where) else "", if (length(where)) " in every environment" else ""), call. = FALSE)
+}
+
 # PBTools stops when fewer than 80% of the rows have a value ("Too many missing observations"); the engine
 # goes on and returns this note instead (user decision, 2026-11-28).
 # `s` is a summary table with Trait, `N read`, `N used` and, per environment, Environment.

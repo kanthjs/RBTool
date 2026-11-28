@@ -173,6 +173,15 @@ stale_note <- function(button) div(class = "alert alert-warning d-flex justify-c
   tags$button(type = "button", class = "btn btn-warning btn-sm flex-none", onclick = sprintf("document.getElementById('%s').click()", button), icon("rotate-right"), " วิเคราะห์ใหม่"))
 error_box <- function(msg) div(class = "alert alert-danger", icon("triangle-exclamation", class = "me-2"), strong("พบข้อผิดพลาด: "), msg)
 note_box <- function(...) div(class = "alert alert-info small", icon("circle-info"), " ", ...)
+# Excel sheet names are at most 31 characters: drop a "(...)" part, then cut at a word boundary; keep names unique
+xlsx_sheet_names <- function(x) {
+  n <- trimws(sub("\\s*\\(.*\\)\\s*$", "", names(x)))
+  long <- nchar(n) > 31
+  n[long] <- vapply(n[long], function(s) { w <- strsplit(s, " ")[[1]]; k <- cumsum(nchar(w) + 1) - 1; if (k[1] > 31) substr(s, 1, 31) else paste(w[k <= 31], collapse = " ") }, "")
+  n <- make.unique(n, sep = " ")
+  stats::setNames(x, substr(n, 1, 31))
+}
+write_xlsx_tables <- function(x, file) writexl::write_xlsx(xlsx_sheet_names(x), file)
 # engine notes on traits / environments with more than 20% missing values (PBTools does not analyse them)
 missing_box <- function(notes) if (length(notes)) div(class = "alert alert-warning small", icon("triangle-exclamation"),
   strong(" Many missing values: "), tags$ul(class = "mb-0", lapply(notes, tags$li)))

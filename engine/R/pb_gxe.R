@@ -9,6 +9,7 @@ pb_gxe_data <- function(data, trait, geno, env, rep) {
   if (nlevels(droplevels(d$ENV)) < 3) stop("GxE and stability analyses need at least three environments.", call. = FALSE)
   if (nlevels(droplevels(d$GEN)) < 3) stop("GxE and stability analyses need at least three genotypes.", call. = FALSE)
   if (any(table(d$GEN, d$ENV) == 0)) stop("Every genotype must be tested in every environment (the data are not complete).", call. = FALSE)
+  for (e in levels(droplevels(d$ENV))) pb_need_levels(d[d$ENV == e, ], "REP", e, labels = rep)
   droplevels(d)
 }
 pb_metan <- function(expr) suppressMessages(suppressWarnings(expr))

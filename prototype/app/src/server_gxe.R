@@ -7,7 +7,7 @@ gxe_multi <- reactiveVal(FALSE)
 observe(gxe_multi(identical(input$gxe_kind, "mtsi")))
 output$gxe_vars <- renderUI({
   dat <- gxe_dat(); d <- dat$d; cl <- names(d); e <- dat$ex
-  mt <- gxe_multi(); num <- numeric_like(d)
+  mt <- gxe_multi(); num <- trait_cols(d)
   tagList(if (mt) role_select("gxe_trait", "Traits (two or more)", num, e$trait, "yield|^y$", multiple = TRUE) else role_select("gxe_trait", "Trait", num, e$trait[1], "yield|^y$"),
           if (mt) selectizeInput("gxe_lower", "Traits where LOWER is better (e.g. days to flowering, plant height, disease score)", num, e$lower, multiple = TRUE),
           role_select("gxe_geno", "Genotype", cl, e$geno, "gen|entry|line|variet"),
@@ -205,7 +205,7 @@ output$gge_pick <- renderUI({
 live_server("gxe", gxe_plot_obj)
 output$gxe_data <- renderUI(data_preview_ui(gxe_dat()$d))
 
-output$dl_gxe_xlsx <- downloadHandler("pbtools_gxe.xlsx", function(file) writexl::write_xlsx(gxe_tables(), file))
+output$dl_gxe_xlsx <- downloadHandler("pbtools_gxe.xlsx", function(file) write_xlsx_tables(gxe_tables(), file))
 output$dl_gxe_doc <- downloadHandler("pbtools_gxe_report.doc", function(file) {
   r <- rv$gxe; req(r)
   make_report(file, paste("GxE analysis:", gxe_label[[r$kind]]), rv$gxe_name, rv$gxe_set, method_text(r$kind, r), gxe_tables(),

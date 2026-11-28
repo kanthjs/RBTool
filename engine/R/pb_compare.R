@@ -98,7 +98,7 @@ pb_classic_compare <- function(models, geno, type = c("LSD", "DMRT"), alpha = 0.
     letters[[nm]] <- data.frame(Model = nm, Genotype = rownames(g), Mean = g[[1]], Group = trimws(as.character(g$groups)))
     st <- x$statistics
     stats[[nm]] <- data.frame(Model = nm, `Error mean square` = st$MSerror, `Error df` = st$Df,
-                              Critical = if (type == "DMRT") sprintf("%.4g to %.4g", min(x$duncan$CriticalRange), max(x$duncan$CriticalRange)) else if (is.null(st$LSD)) "differs between pairs (unequal replication)" else sprintf("%.4g", st$LSD),
+                              Critical = if (type == "DMRT") { if (is.null(x$duncan)) "differs between pairs (unequal replication)" else sprintf("%.4g to %.4g", min(x$duncan$CriticalRange), max(x$duncan$CriticalRange)) } else if (is.null(st$LSD)) "differs between pairs (unequal replication)" else sprintf("%.4g", st$LSD),
                               check.names = FALSE)
     names(stats[[nm]])[4] <- if (type == "DMRT") "Critical range (2 to p means)" else "LSD"
   }

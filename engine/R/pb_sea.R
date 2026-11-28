@@ -26,6 +26,7 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, block, column, rep)) d[[v]] <- pb_factor(d[[v]])
     if (nrow(d) < 3 || nlevels(d[[geno]]) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
+    pb_need_levels(d, c(block, column, rep), if (env != ".env") e)
     reps <- pb_harmonic(table(d[[geno]]))
     longer_row <- FALSE
     if (design == "LatinRowCol") {
@@ -104,6 +105,7 @@ pb_sea_anova <- function(data, traits, geno, block, env = NULL) {
     d[[tr]] <- pb_num(d[[tr]]); d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, block)) d[[v]] <- pb_factor(d[[v]])
     if (nrow(d) < 3 || nlevels(d[[geno]]) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
+    pb_need_levels(d, block, if (env != ".env") e)
     f1 <- sprintf("`%s` ~ `%s` + `%s`", tr, block, geno)
     m <- stats::lm(stats::as.formula(f1), data = d)
     a <- as.data.frame(stats::anova(m))

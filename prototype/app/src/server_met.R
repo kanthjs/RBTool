@@ -126,7 +126,7 @@ output$met_data <- renderUI(data_preview_ui(met_dat()$d))
 met_tables <- function() { r <- rv$met; x <- met_pw()
   Filter(Negate(is.null), list(`Descriptive statistics` = r$descriptive, Summary = r$info, ANOVA = r$anova, `Bartlett test` = r$bartlett, `Error MS by site` = r$errors, `Genotype means` = r$geno, `Environment means` = r$env, `Variance components` = r$varcomp,
                                LRT = r$lrt, `GxE means` = r$genoenv, `Stage-1 table` = r$stage1, `Pairwise comparisons` = x$table, `Letter groups` = x$letters, `Comparison statistics` = x$stats)) }
-output$dl_met_xlsx <- downloadHandler("pbtools_multi_environment.xlsx", function(file) writexl::write_xlsx(met_tables(), file))
+output$dl_met_xlsx <- downloadHandler("pbtools_multi_environment.xlsx", function(file) write_xlsx_tables(met_tables(), file))
 output$dl_met_doc <- downloadHandler("pbtools_multi_environment_report.doc", function(file) {
   r <- rv$met; req(r)
   make_report(file, paste("Multi-environment analysis,", r$method), rv$met_name, rv$met_set, method_text("met", r), met_tables(),

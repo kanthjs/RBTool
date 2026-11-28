@@ -30,6 +30,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, env, block, column, rep)) d[[v]] <- pb_factor(d[[v]])
     if (nlevels(d[[env]]) < 2) stop("The one-stage analysis needs at least two environments.", call. = FALSE)
+    for (e in levels(d[[env]])) pb_need_levels(d[d[[env]] == e, , drop = FALSE], c(block, column, rep), e)
     longer_row <- design == "LatinRowCol" && nlevels(d[[block]]) > nlevels(d[[column]])
     g <- sprintf("`%s`", geno); y <- sprintf("`%s`", tr); ge <- sprintf("(1|%s:%s)", g, sprintf("`%s`", env)); E <- sprintf("(1|`%s`)", env)
     terms <- pb_met_terms(design, block, column, rep, env, longer_row)
@@ -86,6 +87,7 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
   for (v in c(mean, error_var, reps, if (weight == "stderr") se)) d[[v]] <- pb_num(d[[v]])
   d <- d[!is.na(d[[mean]]), , drop = FALSE]
   d[[geno]] <- pb_factor(d[[geno]]); d[[env]] <- pb_factor(d[[env]])
+  if (nlevels(d[[env]]) < 2) stop("The two-stage analysis needs at least two environments.", call. = FALSE)
   w <- if (weight == "stderr") 1 / d[[se]]^2 else NULL
   g <- sprintf("`%s`", geno); E <- sprintf("(1|`%s`)", env); y <- sprintf("`%s`", mean)
   gt <- if (random) sprintf("(1|%s)", g) else g
@@ -138,6 +140,11 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, env, block)) d[[v]] <- pb_factor(d[[v]])
     if (nlevels(d[[env]]) < 2) stop("The combined analysis needs at least two environments.", call. = FALSE)
+    for (e in levels(d[[env]])) {
+      de <- d[d[[env]] == e, , drop = FALSE]
+      if (nrow(de) < 3 || nlevels(droplevels(de[[geno]])) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
+      pb_need_levels(de, block, e)
+    }
     f1 <- sprintf("%s ~ %s + %s:%s + %s + %s:%s", q(tr), q(env), q(env), q(block), q(geno), q(geno), q(env))
     m <- stats::lm(stats::as.formula(f1), data = d)
     a <- as.data.frame(stats::anova(m))

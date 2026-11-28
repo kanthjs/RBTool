@@ -4,7 +4,7 @@ sea_dat <- data_server(input, "sea")
 
 row_label <- function(design) if (design %in% c("RowCol", "AugLS", "LatinRowCol")) "Row" else if (design %in% c("RCB", "AugRCB")) "Block (replicate)" else "Block (incomplete block)"
 raw_vars_ui <- function(p, dat, design, multi_trait = TRUE, need_env = FALSE) {
-  d <- dat$d; cl <- names(d); e <- dat$ex; num <- numeric_like(d)
+  d <- dat$d; cl <- names(d); e <- dat$ex; num <- trait_cols(d)
   tagList(
     role_select(paste0(p, "_trait"), if (multi_trait) "Trait(s) to analyse" else "Trait", num, e$trait, "yield|^y$|weight|height", multiple = multi_trait),
     role_select(paste0(p, "_geno"), "Genotype (entry, variety, line)", cl, e$geno, "gen|entry|line|variet|cultivar|clone"),
@@ -108,7 +108,7 @@ output$sea_data <- renderUI(data_preview_ui(sea_dat()$d))
 sea_tables <- function() { r <- rv$sea; x <- sea_pw()
   Filter(Negate(is.null), list(`Descriptive statistics` = r$descriptive, Summary = r$summary, ANOVA = r$anova, Means = r$means, `Variance components` = r$varcomp, LRT = r$lrt, SED = r$sed,
                                `Pairwise comparisons` = x$table, `Letter groups` = x$letters, `Comparison statistics` = x$stats)) }
-output$dl_sea_xlsx <- downloadHandler("pbtools_single_environment.xlsx", function(file) writexl::write_xlsx(sea_tables(), file))
+output$dl_sea_xlsx <- downloadHandler("pbtools_single_environment.xlsx", function(file) write_xlsx_tables(sea_tables(), file))
 output$dl_sea_doc <- downloadHandler("pbtools_single_environment_report.doc", function(file) {
   r <- rv$sea; req(r)
   make_report(file, "Single-environment analysis", rv$sea_name, rv$sea_set, method_text("sea", r), sea_tables(),
