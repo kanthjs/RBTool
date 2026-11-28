@@ -60,7 +60,7 @@ gge_reading <- function(r) {
     `ภาพรวม` = c(
       sprintf("PC1 และ PC2 อธิบายความผันแปรของ G + G×E ได้ %s และ %s รวม %s%s", pct(ex[1]), pct(ex[2]), pct(ex[1] + ex[2]),
               if (ex[1] + ex[2] < 60) ": ต่ำกว่า 60% ภาพ biplot แสดงข้อมูลได้ไม่ครบ ควรแปลผลด้วยความระมัดระวัง" else ": ภาพ biplot แทนข้อมูลได้ดี"),
-      sprintf("SVP = %s, scaling = %s; ข้อสรุปด้านล่างที่อิงผลคูณของพิกัด (ผู้ชนะ, ลำดับค่าเฉลี่ย) ไม่ขึ้นกับ SVP แต่ระยะห่างจากแกน (เสถียรภาพ) ควรอ่านกับ SVP = genotype และการประเมินสถานที่ควรอ่านกับ SVP = environment ตาม Yan & Kang (2003)", m$svp, m$scaling)),
+      sprintf("SVP = %s, scaling = %s; ข้อสรุปด้านล่างที่อิงผลคูณของพิกัด (ผู้ชนะ, ลำดับค่าเฉลี่ย) ไม่ขึ้นกับ SVP แต่ระยะห่างจากแกน (เสถียรภาพ) ควรอ่านจาก SVP = genotype และการประเมินสถานที่ควรอ่านจาก SVP = environment ตาม Yan & Kang (2003)", m$svp, m$scaling)),
     `3. Which-won-where (ใครชนะที่ไหน)` = c(
       sprintf("แบ่งสถานที่ได้ %d กลุ่ม (mega-environment) ตามพันธุ์ที่ชนะ:", length(mega)),
       vapply(names(mega), function(w) sprintf("%s ชนะใน %s", w, paste(mega[[w]], collapse = ", ")), ""),
@@ -73,7 +73,7 @@ gge_reading <- function(r) {
     `4. Discriminativeness vs. representativeness และ 6. Ranking environments` = c(
       sprintf("เวกเตอร์ยาว = แยกความแตกต่างของพันธุ์ได้ดี: ยาวที่สุด %s; สั้นที่สุด (ให้ข้อมูลน้อย) %s", top(en[order(-L)], 3), top(en[order(L)], 2)),
       sprintf("มุมแคบกับแกน AEA = เป็นตัวแทนของทุกสถานที่: ดีที่สุด %s (มุม %.0f°)", en[which.min(ang)], min(ang)),
-      if (any(ang > 90)) sprintf("สถานที่ที่ทำมุมป้านกับ AEA (ไม่เป็นตัวแทน ลำดับพันธุ์ต่างจากภาพรวม): %s", lst(en[ang > 90])) else "ทุกสถานที่ทำมุมแหลมกับ AEA",
+      if (any(ang > 90)) sprintf("สถานที่ที่ทำมุมป้านกับ AEA (ไม่เป็นตัวแทน ลำดับพันธุ์สวนทางกับภาพรวม): %s", lst(en[ang > 90])) else "ทุกสถานที่ทำมุมแหลมกับ AEA",
       sprintf("สถานที่ใกล้สถานที่ทดสอบอุดมคติ (ยาวและเป็นตัวแทน) ที่สุด: %s", top(en[order(de)], 3))),
     `10. Relationship among environments` = c(
       "มุมระหว่างเวกเตอร์สถานที่ประมาณสหสัมพันธ์: มุมแหลม = สัมพันธ์ทางบวก, มุมฉาก = ไม่สัมพันธ์, มุมป้าน = สัมพันธ์ทางลบ",

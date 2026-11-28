@@ -68,7 +68,7 @@ data_preview_ui <- function(d) {
 }
 
 run_hint <- function(button) div(class = "empty-state", icon("chart-simple"),
-  h5("ยังไม่มีผล"), p(sprintf("เลือกข้อมูลและตัวแปร แล้วกด %s", button)),
+  h5("ยังไม่มีผลลัพธ์"), p(sprintf("เลือกข้อมูลและตัวแปร แล้วกด %s", button)),
   p(class = "small", "ทุกหน้าเริ่มด้วยข้อมูลตัวอย่าง กดปุ่มได้ทันทีเพื่อดูว่าจะได้ผลอะไร"))
 side_step <- function(n, title, ...) div(class = "side-step", div(class = "side-step-title", span(class = "num", n), title), ...)
 advanced_box <- function(..., title = " Advanced options") tags$details(class = "advanced", tags$summary(icon("sliders"), title), div(class = "advanced-body", ...))

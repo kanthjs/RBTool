@@ -37,7 +37,7 @@ layout_help <- function(page) {
         met = tags$li("ต้องมี: สถานที่ (Env), บล็อก (ซ้ำ) ภายในสถานที่, พันธุ์ และลักษณะที่วัด; แต่ละสถานที่เป็น RCBD"),
         gxe = tagList(tags$li("ต้องมี: สถานที่ (Env), ซ้ำ (Rep), พันธุ์ และลักษณะที่วัด 1 คอลัมน์"),
                       tags$li("MTSI / MGIDI: ลักษณะตั้งแต่ 2 ลักษณะ คอลัมน์ละลักษณะ"),
-                      tags$li(strong("ข้อมูลต้องครบ:"), " ทุกพันธุ์ปลูกในทุกสถานที่ และมีซ้ำ")))))
+                      tags$li(strong("ข้อมูลต้องครบ:"), " ทุกพันธุ์ปลูกในทุกสถานที่ และมีซ้ำ (Rep) ทุกสถานที่")))))
   body <- plots
   tags$details(class = "help-box layout-help", open = NA, tags$summary(icon("table"), " โครงสร้างไฟล์ข้อมูล"),
     div(class = "help-body", body, downloadLink(paste0("tpl_", page), tagList(icon("download"), " ดาวน์โหลดไฟล์ตัวอย่าง (.csv) ไปใช้เป็นแม่แบบ"))))

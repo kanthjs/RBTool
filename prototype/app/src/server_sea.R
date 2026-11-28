@@ -41,11 +41,11 @@ sea_thai <- function(r) {
   }
   if (isTRUE(r$random)) {
     sig <- sum(s$`LRT p-value` < 0.05, na.rm = TRUE)
-    sprintf("วิเคราะห์ %s ด้วย linear mixed model แบบแผน %s โดยให้ %s เป็น random effect ความแปรปรวนทางพันธุกรรมมีนัยสำคัญ (likelihood ratio test, p < 0.05) %d จาก %d %s ค่าอัตราพันธุกรรม (heritability) อยู่ระหว่าง %.2f ถึง %.2f",
+    sprintf("วิเคราะห์ %s ด้วย linear mixed model แผนการทดลองแบบ %s โดยให้ %s เป็น random effect ความแปรปรวนทางพันธุกรรมมีนัยสำคัญ (likelihood ratio test, p < 0.05) %d จาก %d %s ค่าอัตราพันธุกรรม (heritability) อยู่ระหว่าง %.2f ถึง %.2f",
             paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, sig, nrow(s), if (n_env > 1) paste0(e, "/ลักษณะ") else "ลักษณะ", min(s$Heritability), max(s$Heritability))
   } else {
     m <- r$means; best <- m[which.max(m$Mean), ]
-    sprintf("วิเคราะห์ %s ด้วย linear mixed model แบบแผน %s โดยให้ %s เป็น fixed effect ได้ค่าเฉลี่ยปรับแล้ว (BLUE) ของ %d %s ค่าเฉลี่ยสูงสุดคือ %s (%s%s) ค่า SED เฉลี่ย %s ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
+    sprintf("วิเคราะห์ %s ด้วย linear mixed model แผนการทดลองแบบ %s โดยให้ %s เป็น fixed effect ได้ค่าเฉลี่ยปรับแล้ว (BLUE) ของ %d %s ค่าเฉลี่ยสูงสุดคือ %s (%s%s) ค่า SED เฉลี่ย %s ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
             paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, length(unique(m$Genotype)), g, best$Genotype, fmt_n(best$Mean),
             if (!is.null(best$Environment)) paste0(", ", best$Environment) else "", fmt_n(mean(s$`Average SED`)), g)
   }

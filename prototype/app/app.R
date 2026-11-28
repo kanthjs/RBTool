@@ -77,7 +77,7 @@ home_ui <- div(
       "home_gxe",
       "chart-line",
       "G×E and Stability",
-      "พันธุ์ใดให้ผลสูงและเสถียร: Finlay-Wilkinson, Eberhart-Russell, Shukla, AMMI, GGE biplot และคัดเลือกพันธุ์ด้วย WAASB / WAASBY และหลายลักษณะ (MTSI / MGIDI)",
+      "พันธุ์ใดให้ผลสูงและเสถียร: Finlay-Wilkinson, Eberhart-Russell, Shukla, AMMI, GGE biplot และคัดเลือกพันธุ์ด้วย WAASB / WAASBY และคัดเลือกหลายลักษณะ (MTSI / MGIDI)",
       "ต้องมีข้อมูลทุกพันธุ์ในทุกสถานที่ พร้อมซ้ำ"
     )
   ),
