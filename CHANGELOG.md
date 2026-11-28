@@ -17,6 +17,7 @@ First version for general use.
 - Plain error messages instead of the lme4 / lm ones: a block or replicate column with one level (no replication) names the column and the environment, in every analysis; two-stage with one environment asks for two; the combined ANOVA names an environment with too few observations.
 - DMRT with unequal replication: the critical range showed "Inf to -Inf" with R warnings; it now says it differs between pairs, as LSD does.
 - Variables: a numbered design column (e.g. "Blk", "Gen") is no longer preselected as the trait; columns named like block, replicate, row, plot, genotype or site come last in the trait list.
+- Variables: a trait with more than 20% missing cells was left out of the trait list (missing cells counted as text); only filled cells count now.
 - Excel downloads: sheet names longer than 31 characters (GxE) are shortened without the R warning.
 
 ### Added (2026-11-08 to 2026-11-09)

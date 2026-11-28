@@ -69,7 +69,12 @@ guess_col <- function(cols, rx, avoid = character(), default = "") {
   m <- setdiff(cols[grepl(rx, cols, ignore.case = TRUE)], avoid)
   if (length(m)) m[1] else default
 }
-numeric_like <- function(d) names(d)[vapply(d, function(v) { x <- suppressWarnings(as.numeric(as.character(v))); mean(!is.na(x)) > 0.8 }, NA)]
+# numeric columns: at least 80% of the non-missing cells are numbers (missing cells, "", "." and "NA", do not count,
+# so a trait with many missing plots stays in the trait list)
+numeric_like <- function(d) names(d)[vapply(d, function(v) {
+  v <- trimws(as.character(v)); v <- v[!is.na(v) & !v %in% c("", ".", "NA")]
+  length(v) > 0 && mean(!is.na(suppressWarnings(as.numeric(v)))) > 0.8
+}, NA)]
 # numeric columns for the trait list, with names of design columns (block, rep, row, plot, ...) last, so that a
 # numbered block column such as "Blk" is not preselected as the trait
 design_col_rx <- "block|blk|^rep|^row|^col|^env|site|loc|trial|season|year|^gen|entry|^line|variet|cultivar|clone|plot|^id$|^no$|^n$"
