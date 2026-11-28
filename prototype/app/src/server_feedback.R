@@ -49,7 +49,7 @@ show_feedback_modal <- function() {
         " แล้ววางในแบบฟอร์ม เพื่อให้ตรวจสอบสาเหตุได้เร็วขึ้น:"),
       tags$textarea(id = "diag_text_box", class = "form-control font-monospace small bg-light mb-2", rows = 9, readonly = "readonly",
                     style = "font-size: 12px; resize: vertical;", diagnostic_info()),
-      p(class = "small text-muted", "หมายเหตุ: ข้อมูลนี้มีเพียงชื่อคอลัมน์ ค่าตั้งต้นของการวิเคราะห์ และข้อความแจ้งข้อผิดพลาด ",
+      p(class = "small text-muted", "หมายเหตุ: ข้อมูลนี้มีเพียงชื่อคอลัมน์ ค่าที่ตั้งไว้ของการวิเคราะห์ และข้อความแจ้งข้อผิดพลาด ",
         strong("ไม่มีการส่งค่าข้อมูลดิบของคุณออกไปภายนอก"))
     )
   ))

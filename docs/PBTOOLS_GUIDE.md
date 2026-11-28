@@ -4,7 +4,7 @@
 
 ## 1. เป้าหมายและขอบเขต
 
-RBTool ทำงานแบบเดียวกับเมนู **Phenotypic Analysis** ของ PBTools โดยคำนวณด้วยแพ็กเกจ R ที่เผยแพร่และดูแลอยู่ (lme4, emmeans, multcomp, multcompView, nlme, metan) ไม่ได้ใช้ฟังก์ชันของ PBTools เอง และตัวเลขทุกค่าต้องตรวจเทียบกับ PBTools แล้วได้ผลเหมือนกัน แนวทางนี้เดียวกับโปรเจกต์ STAR → RDstat
+RBTool ทำงานแบบเดียวกับเมนู **Phenotypic Analysis** ของ PBTools โดยคำนวณด้วยแพ็กเกจ R ที่เผยแพร่และดูแลอยู่ (lme4, emmeans, multcomp, multcompView, nlme, metan) ไม่ได้ใช้ฟังก์ชันของ PBTools เอง และตัวเลขทุกค่าต้องตรวจเทียบกับ PBTools แล้วได้ผลเหมือนกัน แนวทางเดียวกับโปรเจกต์ STAR → RDstat
 
 การตัดสินใจของผู้พัฒนา (กันต์ธณวิชญ์) ที่ใช้อยู่
 

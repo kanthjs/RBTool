@@ -81,7 +81,7 @@ gxe_thai <- function(r) {
               sprintf(" และ MGIDI (%s) เลือก %s%s", if (r$mgidi_on == "blup") "BLUP" else "ค่าเฉลี่ย", paste(r$mgidi$sel_gen, collapse = ", "),
                       if (length(both)) paste0(" พันธุ์ที่ทั้งสองดัชนีเลือกตรงกัน: ", paste(both, collapse = ", ")) else " (สองดัชนีเลือกไม่ตรงกัน)") }
             else " (MGIDI คำนวณไม่ได้ ดูหมายเหตุ)"),
-  fw = { t <- r$table; sprintf("Finlay-Wilkinson: slope ของพันธุ์อยู่ระหว่าง %.2f ถึง %.2f พันธุ์ที่ตอบสนองต่อสภาพแวดล้อมดีมากที่สุดคือ %s (slope = %.2f) และพันธุ์ที่ตอบสนองน้อยที่สุดคือ %s (slope = %.2f) พันธุ์ที่ slope ต่างจาก 1 อย่างมีนัยสำคัญมี %d พันธุ์",
+  fw = { t <- r$table; sprintf("Finlay-Wilkinson: slope ของพันธุ์อยู่ระหว่าง %.2f ถึง %.2f พันธุ์ที่ตอบสนองต่อสภาพแวดล้อมมากที่สุดคือ %s (slope = %.2f) และพันธุ์ที่ตอบสนองน้อยที่สุดคือ %s (slope = %.2f) พันธุ์ที่ slope ต่างจาก 1 อย่างมีนัยสำคัญมี %d พันธุ์",
          min(t$Slope), max(t$Slope), t$Genotype[which.max(t$Slope)], max(t$Slope), t$Genotype[which.min(t$Slope)], min(t$Slope), sum(t$`p (b1 = 1)` < 0.05)) },
   er = { t <- r$table; st <- t$Genotype[t$`Stable (Eberhart-Russell)` == "yes"]
          sprintf("Eberhart-Russell (alpha = %.2f): พันธุ์ที่เสถียร (slope ไม่ต่างจาก 1 และ s2di ไม่ต่างจาก 0) มี %d พันธุ์%s; ตอบสนองต่อสภาพแวดล้อมดีมากกว่าค่าเฉลี่ย (b1 > 1) %d พันธุ์, น้อยกว่าค่าเฉลี่ย (b1 < 1) %d พันธุ์; ค่า s2di ต่างจาก 0 (ทำนายผลได้ยาก) %d พันธุ์",
@@ -105,7 +105,7 @@ output$gxe_results <- renderUI({
     if (r$kind == "mtsi" && length(r$dropped)) note_box(sprintf("Left out of MGIDI because their genotype BLUPs do not vary (no genetic variance across environments): %s. Choose \"Genotype means\" to use them.", paste(r$dropped, collapse = ", "))),
     if (r$kind == "mtsi" && is.null(r$mgidi)) note_box("MGIDI needs at least two traits with genetic variance. Choose \"Genotype means\" in step 4 (Selection), or other traits."),
     if (r$kind %in% c("ammi", "gge", "waasb", "mtsi")) result_card(paste("การแปลผล", c(ammi = "AMMI", gge = "GGE biplot", waasb = "WAASB / WAASBY", mtsi = "MTSI / MGIDI")[[r$kind]]),
-      div(lang = "th", live("gxe_waasb_read", reading_ui(gxe_reading(r))), p(class = "text-muted small mb-0", "ดูกราฟแต่ละแบบได้ในแท็บ Plot หมายเลขหัวข้อตรงกับมุมมองของ GGE biplot")),
+      div(lang = "th", live("gxe_waasb_read", reading_ui(gxe_reading(r))), p(class = "text-muted small mb-0", "ดูกราฟแต่ละแบบได้ในแท็บ Plot", if (r$kind == "gge") " หมายเลขหัวข้อตรงกับมุมมองของ GGE biplot")),
       copy = "cp_gxe_read", copy_label = "คัดลอก"),
     if (r$kind == "shukla" && is.character(r$pbtools)) note_box("The PBTools model (nlme::gls) could not be fitted to these data: ", r$pbtools),
     if (r$kind == "shukla" && is.data.frame(r$pbtools)) note_box("PBTools estimates Shukla's model differently from metan: one residual standard deviation per genotype, by REML (nlme::gls). Its estimates are standard deviations and rank the genotypes similarly but not identically. See the Methods page."),
