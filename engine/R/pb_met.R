@@ -101,6 +101,7 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
                 pb_lrt(pb_fit(paste(y, "~ 1 +", gt), d, weights = w), m, label = "Environment"))
     s2g <- vc$Variance[vc$Group == geno]
     s2ge <- if (weight == "none") vc$Variance[vc$Group == "Residual"] - pooled_err else 1   # as PBTools
+    s2ge <- max(s2ge, 0)   # PBTools sets a negative GxE variance to 0
     h2 <- s2g / (s2g + s2ge / n_env + pooled_err / (num_rep * n_env))
     gm <- pb_blup(m, geno)
   } else gm <- pb_blue(m, geno)

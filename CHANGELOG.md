@@ -7,6 +7,10 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 
 First version for general use.
 
+### Fixed (2026-11-28)
+- Two-stage, genotype random, no weight: a negative GxE variance (residual smaller than the pooled error variance) is set to 0 before the heritability, as PBTools does; before, the heritability could be below 0 or above 1.
+- Engine regression tests in `tests/testthat/` (`Rscript -e "testthat::test_dir('tests/testthat')"`).
+
 ### Added (2026-11-08 to 2026-11-09)
 - A "what you get" box under the choices of step 1 on every screen: when to use the analysis, what it gives, what it does not, and the question it answers. Single and Multi-environment: one box each for ANOVA, genotype fixed and genotype random; GxE & stability: one box for each of the eight analyses.
 - Feedback: "ส่งข้อเสนอแนะ" in the navbar and buttons on the About page open the Google Form, with a diagnostic report to copy (app version, R, settings of the active screen, last error; no data values). `scripts/create_feedback_form.gs` builds the form.

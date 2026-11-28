@@ -51,3 +51,15 @@ for (i in seq_along(two_cases)) {
     })
   })
 }
+
+test_that("pb_two_stage sets a negative GxE variance to 0, as PBTools", {
+  big <- two; big$Yield_sigma2 <- big$Yield_sigma2 * 50   # pooled error variance > residual
+  e <- pb_two_stage(big, "Yield_Mean", "Yield_StdErrMean", "Yield_sigma2", "Yield_No.rep", "Genotype", "Env",
+                    weight = "none", random = TRUE)
+  vc <- e$varcomp; inf <- e$info
+  pooled <- inf$`Pooled error variance`; s2g <- vc$Variance[vc$Group == "Genotype"]
+  expect_lt(vc$Variance[vc$Group == "Residual"], pooled)
+  h2 <- s2g / (s2g + pooled / (inf$`Reps (harmonic mean over environments)` * inf$Environments))
+  expect_equal(inf$Heritability, h2, tolerance = 1e-10)
+  expect_true(inf$Heritability >= 0 && inf$Heritability <= 1)
+})
