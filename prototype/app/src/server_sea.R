@@ -54,6 +54,7 @@ output$sea_results <- renderUI({
   r <- rv$sea; req(r)
   s <- r$summary
   tagList(
+    missing_box(r$missing),
     result_card("สรุปผล (ภาษาไทย)", p(lang = "th", sea_thai(r)), p(lang = "th", class = "text-muted small mb-0", "สรุปนี้สร้างจากโปรแกรม ควรอ่านร่วมกับบริบทของการทดลอง"), copy = "cp_sea_th", copy_label = "คัดลอก"),
     result_card("Descriptive statistics", html_table(fmt_df(r$descriptive)), copy = "cp_sea_desc",
       p(class = "text-muted small mb-0", "Raw data of each trait, by environment, as PBTools (DescriptiveStatistics).")),

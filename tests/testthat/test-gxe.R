@@ -36,3 +36,12 @@ test_that("pb_gge matches pinned values", {
   gg <- pb_gge(rcb, "Yield", "Genotype", "Env", "Block")
   expect_equal(gg$explained$`% explained`, pin$gxe$gge_explained$`% explained`, tolerance = 1e-6)
 })
+
+test_that("pb_gge partitions the singular values symmetrically by default, as PBTools (f = 0.5)", {
+  s <- pb_gge(rcb, "Yield", "Genotype", "Env", "Block")$scores
+  ss <- function(type, pc) sum(s[s$type == type, pc]^2)
+  expect_equal(ss("GEN", "PC1"), ss("ENV", "PC1"), tolerance = 1e-8)
+  expect_equal(ss("GEN", "PC2"), ss("ENV", "PC2"), tolerance = 1e-8)
+  se <- pb_gge(rcb, "Yield", "Genotype", "Env", "Block", svp = "environment")$scores
+  expect_false(isTRUE(all.equal(sum(se[se$type == "GEN", "PC1"]^2), sum(se[se$type == "ENV", "PC1"]^2))))
+})

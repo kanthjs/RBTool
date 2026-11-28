@@ -72,6 +72,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
   res <- lapply(out[c("info", "varcomp", "lrt", "geno", "env", "genoenv", "diag")], pb_bind)
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$random <- random; res$method <- "one-stage"
   res$descriptive <- pb_descriptive(data, traits)
+  res$missing <- pb_missing_notes(res$info)
   res
 }
 
@@ -81,7 +82,7 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
   weight <- match.arg(weight)
   if (weight == "stderr" && pb_empty(se)) stop("Weighting by 1/SE^2 needs the SE column.", call. = FALSE)
   pb_check_cols(stage1, mean, if (weight == "stderr") se, error_var, reps, geno, env)
-  d <- as.data.frame(stage1)
+  d <- as.data.frame(stage1); n_read <- nrow(d)
   for (v in c(mean, error_var, reps, if (weight == "stderr") se)) d[[v]] <- pb_num(d[[v]])
   d <- d[!is.na(d[[mean]]), , drop = FALSE]
   d[[geno]] <- pb_factor(d[[geno]]); d[[env]] <- pb_factor(d[[env]])
@@ -106,13 +107,14 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
     gm <- pb_blup(m, geno)
   } else gm <- pb_blue(m, geno)
   em <- stats::aggregate(d[[mean]], list(Environment = d[[env]]), base::mean); names(em)[2] <- "Mean"
-  res <- list(info = data.frame(Trait = mean, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
+  res <- list(info = data.frame(Trait = mean, `N read` = n_read, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
                                 `Reps (harmonic mean over environments)` = num_rep, `Pooled error variance` = pooled_err,
                                 Weight = if (weight == "stderr") "1/SE^2" else "none", Heritability = h2, check.names = FALSE),
               varcomp = cbind(Trait = mean, vc), lrt = if (!is.null(lr)) cbind(Trait = mean, lr), geno = cbind(Trait = mean, gm),
               env = cbind(Trait = mean, em), genoenv = NULL, diag = pb_diag_frame(m, mean),
               models = if (!random) stats::setNames(list(m), mean), formulas = gsub("`", "", f1), random = random, method = "two-stage",
               descriptive = pb_descriptive(stage1, mean))
+  res$missing <- c(attr(stage1, "missing"), pb_missing_notes(res$info))   # stage 1: per environment, as PBTools
   res
 }
 
@@ -187,5 +189,6 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
   res$bartlett <- pb_bind(bart)
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$random <- FALSE; res$env_random <- env_random
   res$method <- "combined ANOVA"; res$descriptive <- pb_descriptive(data, traits)
+  res$missing <- pb_missing_notes(res$info)
   res
 }

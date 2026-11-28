@@ -83,6 +83,7 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$descriptive <- desc
   res$random <- random; res$design <- design; res$single_env <- identical(env, ".env")
   if (res$single_env) for (k in c("summary", "varcomp", "lrt", "means", "diag", "sed")) if (!is.null(res[[k]])) res[[k]]$Environment <- NULL
+  res$missing <- pb_missing_notes(res$summary)
   res
 }
 
@@ -129,6 +130,7 @@ pb_sea_anova <- function(data, traits, geno, block, env = NULL) {
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$descriptive <- desc
   res$random <- FALSE; res$design <- "RCB"; res$method <- "anova"; res$single_env <- identical(env, ".env")
   if (res$single_env) for (k in c("summary", "anova", "means", "diag", "sed")) if (!is.null(res[[k]])) res[[k]]$Environment <- NULL
+  res$missing <- pb_missing_notes(res$summary)
   res
 }
 
@@ -140,5 +142,7 @@ pb_stage1 <- function(data, trait, geno, design = "RCB", block, column = NULL, r
   s <- r$summary[, c("Environment", "Error variance", "Reps")]
   out <- merge(r$means[, c("Environment", "Genotype", "Mean", "SE")], s, by = "Environment")
   names(out) <- c("Env", "Genotype", "Mean", "SE", "ErrorVariance", "Reps")
-  out[order(out$Env, out$Genotype), ]
+  out <- out[order(out$Env, out$Genotype), ]
+  attr(out, "missing") <- r$missing
+  out
 }

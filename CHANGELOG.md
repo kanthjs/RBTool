@@ -7,6 +7,10 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 
 First version for general use.
 
+### Changed (2026-11-28)
+- Data with more than 20% missing values (per trait and environment; per trait in one-stage and two-stage), which PBTools does not analyse: the analysis still runs and a warning above the results says which trait and environment and how many rows are missing.
+- GGE biplot: the default singular value partitioning is symmetrical, as PBTools; it was environment-focused.
+
 ### Fixed (2026-11-28)
 - Two-stage, genotype random, no weight: a negative GxE variance (residual smaller than the pooled error variance) is set to 0 before the heritability, as PBTools does; before, the heritability could be below 0 or above 1.
 - Engine regression tests in `tests/testthat/` (`Rscript -e "testthat::test_dir('tests/testthat')"`).

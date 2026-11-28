@@ -173,6 +173,9 @@ stale_note <- function(button) div(class = "alert alert-warning d-flex justify-c
   tags$button(type = "button", class = "btn btn-warning btn-sm flex-none", onclick = sprintf("document.getElementById('%s').click()", button), icon("rotate-right"), " วิเคราะห์ใหม่"))
 error_box <- function(msg) div(class = "alert alert-danger", icon("triangle-exclamation", class = "me-2"), strong("พบข้อผิดพลาด: "), msg)
 note_box <- function(...) div(class = "alert alert-info small", icon("circle-info"), " ", ...)
+# engine notes on traits / environments with more than 20% missing values (PBTools does not analyse them)
+missing_box <- function(notes) if (length(notes)) div(class = "alert alert-warning small", icon("triangle-exclamation"),
+  strong(" Many missing values: "), tags$ul(class = "mb-0", lapply(notes, tags$li)))
 home_card <- function(id, icon_name, title, text, examples) bslib::card(class = "home-card",
   bslib::card_body(div(class = "icon", icon(icon_name)), h4(title), p(text), p(class = "text-muted small mb-0", examples)),
   bslib::card_footer(class = "bg-white border-0", actionButton(id, tagList("เริ่มวิเคราะห์ ", icon("arrow-right")), class = "btn-primary w-100")))

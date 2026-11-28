@@ -115,7 +115,7 @@ testServer(app, {
   # ---- GxE ----
   ui_html <- as.character(gxe_ui)
   check(all(vapply(c("Stability", "Multivariate biplots", "Modern BLUP &amp; multi-trait selection"), function(h) grepl(sprintf("radio-group-title\">%s<", h), ui_html), NA)), "GxE: methods grouped under three headings")
-  session$setInputs(gxe_src = "ex", gxe_example = "rcb11", gge_type = "1", gge_scaling = "none", gge_svp = "environment", ammi_type = "2", shukla_pbtools = TRUE)
+  session$setInputs(gxe_src = "ex", gxe_example = "rcb11", gge_type = "1", gge_scaling = "none", gge_svp = "symmetrical", ammi_type = "2", shukla_pbtools = TRUE)
   for (k in c("fw", "er", "shukla", "stats", "ammi", "gge")) {
     go("go_gxe", gxe_kind = k, gxe_trait = "Yield", gxe_geno = "Genotype", gxe_env = "Env", gxe_rep = "Block")
     check(is.null(rv$gxe_err) && !is.null(output$gxe_plot), paste("GxE:", k, rv$gxe_err))

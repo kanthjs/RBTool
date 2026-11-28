@@ -81,6 +81,8 @@ Notes:
 - **LRT of a fixed genotype term (one-stage)**: old lme4 stopped at a worse ML optimum (logLik -182.31 vs -181.11; Chisq 22.6 vs 25.0).
 - **Singular fits**: old gives exactly 0, new 1e-3..1e-8 for a variance on the boundary; p-values of LRTs with Chisq ~ 0 differ (0.915 vs 0.9999).
 - **Shukla interval bounds** differ between nlme 3.1-104 and 3.1-168; estimates agree.
+- **More than 20% missing** (fewer than 80% of the rows with a value; per trait and environment in the single-environment analysis and stage 1, per trait in one-stage and two-stage): PBTools stops with "Too many missing observations". **Decision (user, 2026-11-28): the engine analyses the data and returns a note in `$missing`, which the app shows above the results.**
+- **GGE singular value partitioning**: default symmetrical, as PBTools (`f = 0.5`); environment- and genotype-focused stay as options (user decision, 2026-11-28).
 - **Original bugs kept in the port**: genotype fixed with `excludeCheck = TRUE` stops with "object 'newExcludeCheck' not found" (the engine and app offer excludeCheck only with genotype random); the latinized row-column design requires row numbers that continue across replicates.
 
 ## App (prototype/app)

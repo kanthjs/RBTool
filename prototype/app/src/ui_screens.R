@@ -898,9 +898,9 @@ gxe_ui <- sidebarLayout(
           "gge_svp",
           "Singular value partitioning",
           c(
+            "Symmetrical (as PBTools)" = "symmetrical",
             "Environment-focused" = "environment",
-            "Genotype-focused" = "genotype",
-            "Symmetrical" = "symmetrical"
+            "Genotype-focused" = "genotype"
           )
         )
       ),

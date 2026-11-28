@@ -15,6 +15,19 @@ pb_null_if_empty <- function(x) if (pb_empty(x)) NULL else x
 pb_num <- function(x) suppressWarnings(as.numeric(as.character(x)))
 pb_harmonic <- function(n) { n <- n[n > 0]; 1 / mean(1 / n) }
 
+# PBTools stops when fewer than 80% of the rows have a value ("Too many missing observations"); the engine
+# goes on and returns this note instead (user decision, 2026-11-28).
+# `s` is a summary table with Trait, `N read`, `N used` and, per environment, Environment.
+pb_missing_notes <- function(s) {
+  if (is.null(s) || !nrow(s)) return(character())
+  bad <- s$`N used` < 0.8 * s$`N read`
+  if (!any(bad)) return(character())
+  s <- s[bad, , drop = FALSE]
+  where <- if (!is.null(s$Environment)) paste0(" in ", s$Environment) else ""
+  sprintf("%s%s: %d of %d rows (%.0f%%) have no value. PBTools does not analyse data with more than 20%% missing.",
+          s$Trait, where, s$`N read` - s$`N used`, s$`N read`, 100 * (1 - s$`N used` / s$`N read`))
+}
+
 pb_bind <- function(l) {
   l <- l[!vapply(l, is.null, NA)]
   if (!length(l)) return(NULL)

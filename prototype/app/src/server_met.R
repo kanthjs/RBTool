@@ -53,6 +53,7 @@ output$met_results <- renderUI({
   r <- rv$met; req(r)
   gewide <- if (!is.null(r$genoenv)) { w <- stats::reshape(r$genoenv[r$genoenv$Trait == r$genoenv$Trait[1], c("Genotype", "Environment", "Mean")], idvar = "Genotype", timevar = "Environment", direction = "wide"); names(w) <- sub("^Mean[.]", "", names(w)); w }
   tagList(
+    missing_box(r$missing),
     if (identical(r$info$Weight[1], "1/SE^2")) note_box("With weights 1/SE², the variance components and SE follow lme4 1.x; PBTools 1.1 (old lme4) printed them on another scale. The means agree. See the Methods page."),
     if (identical(r$info$Weight[1], "1/SE^2") && isTRUE(r$random)) div(class = "alert alert-warning small", lang = "th", icon("triangle-exclamation"),
       strong(" ไม่ควรใช้ค่าอัตราพันธุกรรม (H²) ของการวิเคราะห์นี้: "),

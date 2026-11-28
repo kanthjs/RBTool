@@ -93,7 +93,7 @@ pb_ammi <- function(data, trait, geno, env, rep) {
 }
 
 # GGE biplot (metan::gge). centering "environment" = GGE; scaling "none" or "sd"; svp: singular value partitioning.
-pb_gge <- function(data, trait, geno, env, rep, scaling = "none", svp = "environment") {
+pb_gge <- function(data, trait, geno, env, rep, scaling = "none", svp = "symmetrical") {   # PBTools default f = 0.5
   d <- pb_gxe_data(data, trait, geno, env, rep)
   g <- pb_metan(metan::gge(d, ENV, GEN, Y, centering = "environment", scaling = scaling, svp = svp))
   r <- g$Y
