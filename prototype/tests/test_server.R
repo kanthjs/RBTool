@@ -243,6 +243,25 @@ testServer(app, {
   check(grepl("ไม่พบปัญหา", html(output$sea_check)), "data check: clean data")
   go("go_sea_pw", sea_pw_type = "Tukey", sea_pw_alpha = "0.05", sea_pw_exact = FALSE, sea_pw_all = TRUE)
   check(setequal(sea_pw()$letters$Genotype, sprintf("IR-%d", 1:4)) && all(sea_pw()$table$`Genotype i` %in% sprintf("IR-%d", 1:4)), "Tukey: genotype names with a hyphen")
+  # ---- Thai text in plots ----
+  check(thai_font %in% systemfonts::registry_fonts()$family, "plots: the bundled Thai font is registered")
+  fam <- function(g) c(g$theme$text$family, unlist(lapply(g$layers, function(l) l$aes_params$family)))
+  session$setInputs(sea_plot_style = "dot", sea_err = "se")
+  g <- styled_plot("sea", sea_plot_obj); check(identical(unname(fam(g)), rep(thai_font, 2)) && !is.null(output$sea_plot$src), "plots: Thai data use the Thai font, letters too")
+  for (f in c("png", "svg", "pdf")) { session$setInputs(sea_fmt = f, sea_dim = "std", sea_dpi = "120")
+    w <- character(); withCallingHandlers(z <- file.size(output$dl_sea_plot), warning = function(x) { w <<- c(w, conditionMessage(x)); invokeRestart("muffleWarning") })
+    check(z > 5000 && !any(grepl("conversion|font", w)), paste("plots: Thai download without font warnings:", f)) }
+  check(!is.null(output$sea_diag), "plots: residual checks with a Thai trait name")
+  tm <- read.csv("examples/maize_ge2.csv"); tm$GEN <- paste("กข", tm$GEN); names(tm)[names(tm) == "KW"] <- "ผลผลิต"
+  f <- tempfile(fileext = ".csv"); write.csv(tm, f, row.names = FALSE, fileEncoding = "UTF-8")
+  session$setInputs(gxe_src = "up", gxe_file = data.frame(name = "m.csv", datapath = f), gge_type = "2", gge_scaling = "none", gge_svp = "symmetrical", gge_repel = TRUE,
+                    ammi_type = "2", shukla_pbtools = FALSE, reg_view = "quad", mt_view = "corr", gxe_si = 15, gxe_mt_wy = 50, gxe_mgidi_on = "blup")
+  for (k in c("er", "ammi", "gge", "mtsi")) {
+    go("go_gxe", gxe_kind = k, gxe_trait = if (k == "mtsi") c("ผลผลิต", "ED", "PH") else "ผลผลิต", gxe_geno = "GEN", gxe_env = "ENV", gxe_rep = "REP")
+    check(is.null(rv$gxe_err) && !is.null(output$gxe_plot$src), paste("plots: Thai names in GxE:", k, rv$gxe_err)) }
+  session$setInputs(ammi_type = "resid"); go("go_gxe", gxe_kind = "ammi", gxe_trait = "ผลผลิต"); check(!is.null(output$gxe_plot$src), "plots: Thai font on a patchwork")
+  session$setInputs(gxe_src = "ex", gxe_example = "rcb11"); go("go_gxe", gxe_kind = "fw", gxe_trait = "Yield", gxe_geno = "Genotype", gxe_env = "Env", gxe_rep = "Block")
+  check(!isTRUE(rv$gxe_th) && !thai_font %in% fam(styled_plot("gxe", gxe_plot_obj)), "plots: data without Thai keep their font")
   bad <- tx; bad[3] <- sub(",[0-9]+$", ",510*", bad[3]); bad[4] <- sub("IR-1", "ir-1", bad[4]); session$setInputs(sea_file = up(c(bad, tx[25])))
   k <- html(output$sea_check)
   check(grepl("แถวที่ 3", k) && grepl("510\\*", k) && grepl("ir-1", k) && grepl("บล็อกเดิม", k), "data check: text cell, spelling and repeated plot are listed")

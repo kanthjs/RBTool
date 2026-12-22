@@ -24,7 +24,7 @@ observeEvent(input$go_sea, {
   r <- run_safe(withProgress(message = if (anova) "Computing the analysis of variance" else "Fitting the mixed models", value = 0.4,
     if (anova) pb_sea_anova(d, input$sea_trait, input$sea_geno, input$sea_block, env = input$sea_env)
     else pb_sea(d, input$sea_trait, input$sea_geno, "RCB", input$sea_block, env = input$sea_env, random = input$sea_random == "random")))
-  rv$sea <- r$res; rv$sea_err <- r$err; rv$sea_set <- settings_of("sea"); rv$sea_name <- sea_dat()$name; rv$sea_check <- sea_check()
+  rv$sea <- r$res; rv$sea_err <- r$err; rv$sea_set <- settings_of("sea"); rv$sea_name <- sea_dat()$name; rv$sea_check <- sea_check(); rv$sea_th <- run_has_thai("sea", sea_dat()$d)
 })
 output$sea_msg <- msg_ui("sea", "Run single-environment analysis")
 track_stale("sea", "sea")
@@ -114,6 +114,6 @@ output$dl_sea_xlsx <- downloadHandler("pbtools_single_environment.xlsx", functio
 output$dl_sea_doc <- downloadHandler("pbtools_single_environment_report.doc", function(file) {
   r <- rv$sea; req(r)
   make_report(file, "Single-environment analysis", rv$sea_name, rv$sea_set, method_text("sea", r), sea_tables(),
-              plot = tryCatch(sea_plot_obj(), error = function(e) NULL), diag = sea_diag_fn,
+              plot = tryCatch(with_font("sea", sea_plot_obj()), error = function(e) NULL), diag = sea_diag_fn,
               pkgs = c(if (!identical(r$method, "anova")) "lme4", "emmeans", if (!is.null(sea_pw())) (if (isTRUE(sea_pw()$classic)) "agricolae" else "multcomp")))
 })

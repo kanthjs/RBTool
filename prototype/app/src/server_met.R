@@ -31,7 +31,7 @@ observeEvent(input$go_met, {
       x$stage1 <- s1; x$geno_col <- "Genotype"; x
     }
   }))
-  rv$met <- r$res; rv$met_err <- r$err; rv$met_set <- settings_of("met"); rv$met_name <- met_dat()$name; rv$met_check <- met_check()
+  rv$met <- r$res; rv$met_err <- r$err; rv$met_set <- settings_of("met"); rv$met_name <- met_dat()$name; rv$met_check <- met_check(); rv$met_th <- run_has_thai("met", met_dat()$d)
 })
 output$met_msg <- msg_ui("met", "Run multi-environment analysis")
 track_stale("met", "met")
@@ -133,7 +133,7 @@ output$dl_met_xlsx <- downloadHandler("pbtools_multi_environment.xlsx", function
 output$dl_met_doc <- downloadHandler("pbtools_multi_environment_report.doc", function(file) {
   r <- rv$met; req(r)
   make_report(file, paste("Multi-environment analysis,", r$method), rv$met_name, rv$met_set, method_text("met", r), met_tables(),
-              plot = tryCatch(met_plot_obj(), error = function(e) NULL), diag = met_diag_fn, pkgs = c(if (!identical(r$method, "combined ANOVA")) "lme4", "emmeans", if (!is.null(met_pw())) (if (isTRUE(met_pw()$classic)) "agricolae" else "multcomp")))
+              plot = tryCatch(with_font("met", met_plot_obj()), error = function(e) NULL), diag = met_diag_fn, pkgs = c(if (!identical(r$method, "combined ANOVA")) "lme4", "emmeans", if (!is.null(met_pw())) (if (isTRUE(met_pw()$classic)) "agricolae" else "multcomp")))
 })
 
 # Thai summary of the combined ANOVA, one paragraph per trait

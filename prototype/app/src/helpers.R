@@ -228,6 +228,33 @@ grouped_radio <- function(id, groups) {
   rb
 }
 
+# ---- Thai text in plots ----
+# R in the browser (webR) has no Thai font and draws Thai text as empty boxes, so plots of data with Thai names use the
+# Chulabhorn font bundled with the app, registered under this name; other plots keep their font.
+thai_font <- "RBTool Thai"
+local({
+  f <- normalizePath(file.path("www", "fonts", paste0("ChulabhornLikitText-", c("Regular", "Bold"), ".ttf")), mustWork = FALSE)
+  if (all(file.exists(f)) && !thai_font %in% systemfonts::registry_fonts()$family)
+    systemfonts::register_font(thai_font, plain = f[1], bold = f[2], italic = f[1], bolditalic = f[2])
+})
+has_thai <- function(...) any(grepl("[\u0E01-\u0E5B]", unlist(lapply(list(...), as.character))))
+# room at the top for the tone marks of a title
+thai_theme <- ggplot2::theme(text = ggplot2::element_text(family = thai_font), plot.margin = ggplot2::margin_part(t = 14))
+# a ggplot, patchwork or GGally matrix with its text in the Thai font (axes and titles through the theme, labels drawn
+# by the layers one by one)
+plot_thai_font <- function(g) {
+  if (inherits(g, "patchwork")) {
+    g$patches$plots <- lapply(g$patches$plots, function(x) { if (inherits(x, "ggplot")) thai_layers(x); x })
+    thai_layers(g)
+    return(g & thai_theme)
+  }
+  if (!inherits(g, "ggplot") && !inherits(g, "ggmatrix")) return(g)
+  if (inherits(g, "ggplot")) thai_layers(g)
+  g + thai_theme
+}
+# layers are environments: the family is set in place
+thai_layers <- function(g) for (l in g$layers) if ("family" %in% names(l$geom$default_aes)) l$aes_params$family <- thai_font
+
 # ---- publication-style plots ----
 # Genotype means as points with error bars (SE or 95% CI), sorted, with the letter groups of the last mean comparison
 # (Tukey, LSD or DMRT) beside them. m: Genotype, Mean, SE; letters: Genotype, Group; mult: CI multiplier (t or z).

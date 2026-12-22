@@ -16,6 +16,11 @@ roles_missing <- function(p, step, roles) {
   no <- roles[!vapply(roles, function(r) { v <- input[[paste0(p, "_", r)]]; length(v) > 0 && all(nzchar(v)) }, NA)]
   if (length(no)) sprintf("ยังไม่ได้เลือกคอลัมน์ของ %s (ขั้นที่ %d Variables) เลือกแล้วกด Run อีกครั้ง", paste(lab[no], collapse = ", "), step)
 }
+# TRUE when the columns chosen on screen p have Thai names or values; kept at each run for the plots
+run_has_thai <- function(p, d) {
+  cl <- intersect(unlist(lapply(c("trait", "geno", "env", "block", "rep"), function(r) input[[paste0(p, "_", r)]])), names(d))
+  has_thai(cl) || any(vapply(d[cl], function(v) !is.numeric(v) && has_thai(unique(v)), NA))
+}
 # the data check shown under the variable pickers; also returned, so that the results can repeat its warnings
 check_server <- function(p, dat, block = "block", complete = "no") {
   chk <- reactive({
@@ -56,6 +61,7 @@ diag_server <- function(p, res_fn) {
   output[[paste0(p, "_diag_pick")]] <- renderUI(if (length(keys()) > 1) selectInput(paste0(p, "_diag_key"), "Trait / environment", keys()))
   plot_fn <- function() {
     d <- res_fn()$diag; req(d)
+    if (isTRUE(rv[[paste0(p, "_th")]])) { op <- graphics::par(family = thai_font); on.exit(graphics::par(op)) }
     k <- input[[paste0(p, "_diag_key")]]; if (is.null(k) || !k %in% keys()) k <- keys()[1]
     key <- if (!is.null(d$Environment) && !all(is.na(d$Environment))) paste(d$Trait, "|", d$Environment) else d$Trait
     pb_diag_plot(d[key == k, ], sprintf("Residuals of the model with genotype %s (%s).", if (isTRUE(res_fn()$random)) "random" else "fixed", k))
@@ -130,7 +136,8 @@ export_dims <- function(p) {
 plot_scale <- function(p) if (identical(input[[paste0(p, "_dim")]], "custom")) as.numeric(input[[paste0(p, "_scale")]] %||% 1) else 1
 # Devices that also work in Shinylive (webR has no Cairo, so grDevices::png()/svg() fail there and the browser saves
 # Shiny's error page as .html): PNG through shiny::plotPNG (ragg when present), SVG through svglite, PDF through pdf().
-save_plot <- function(g, file, wh, dpi = 300, scale = 1, fmt = tools::file_ext(file)) {
+# pdf() cannot use a font file, so a plot with Thai text (thai = TRUE) goes into the PDF as a 300 dpi picture.
+save_plot <- function(g, file, wh, dpi = 300, scale = 1, fmt = tools::file_ext(file), thai = FALSE) {
   w <- wh[1] / scale; h <- wh[2] / scale
   draw <- function() print(g)
   switch(fmt,
@@ -153,6 +160,12 @@ save_plot <- function(g, file, wh, dpi = 300, scale = 1, fmt = tools::file_ext(f
       }
     },
     pdf = {
+      if (thai) {
+        px <- round(c(w, h) * scale * 300)
+        cap <- ragg::agg_capture(width = px[1], height = px[2], units = "px", res = 300 * scale, background = "white")
+        img <- tryCatch({ draw(); cap(native = TRUE) }, finally = grDevices::dev.off())
+        draw <- function() grid::grid.raster(img, width = grid::unit(1, "npc"), height = grid::unit(1, "npc"))
+      }
       grDevices::pdf(file, width = w, height = h, bg = "white")
       tryCatch(draw(), finally = grDevices::dev.off())
     },
@@ -164,8 +177,10 @@ save_plot <- function(g, file, wh, dpi = 300, scale = 1, fmt = tools::file_ext(f
 }
 # Live View (WYSIWYG): laid out at the downloaded size in inches, drawn at the resolution that fits the card on screen,
 # so text and points take the same share of the figure as in the file.
+# the plot in the Thai font when the last run of screen p had Thai names
+with_font <- function(p, g) if (isTRUE(rv[[paste0(p, "_th")]])) plot_thai_font(g) else g
 # the plot with the theme, font size and black-and-white choice of its screen
-styled_plot <- function(p, plot_fn) apply_plot_style(plot_fn(), input[[paste0(p, "_plot_theme")]] %||% "asis",
+styled_plot <- function(p, plot_fn) apply_plot_style(with_font(p, plot_fn()), input[[paste0(p, "_plot_theme")]] %||% "asis",
                                                      input[[paste0(p, "_plot_fsize")]] %||% 0, isTRUE(input[[paste0(p, "_plot_bw")]]))
 render_live_plot <- function(p, plot_fn) renderImage({
   wh <- export_dims(p) / plot_scale(p)
@@ -185,7 +200,7 @@ live_server <- function(p, plot_fn) {
   output[[paste0("dl_", p, "_plot")]] <- downloadHandler(
     function() paste0("rbtool_", p, "_plot.", input[[paste0(p, "_fmt")]] %||% "png"),
     function(file) save_plot(styled_plot(p, plot_fn), file, export_dims(p), as.numeric(input[[paste0(p, "_dpi")]] %||% 300), plot_scale(p),
-                             fmt = input[[paste0(p, "_fmt")]] %||% "png"))
+                             fmt = input[[paste0(p, "_fmt")]] %||% "png", thai = isTRUE(rv[[paste0(p, "_th")]])))
 }
 
 # template data files offered next to the upload boxes

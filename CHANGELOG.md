@@ -17,6 +17,7 @@ First version for general use.
 - Tukey and Dunnett: genotype names with "-" or "/" (e.g. "IR64-Sub1") came out blank or cut in the pairs, and names with " - " could give wrong or missing letters. The pairs are now taken from the contrast coefficients, not from their labels.
 - Shukla, PBTools model: genotype names with a "." stopped the model.
 - Variables: a column "Block" was preselected as the environment too ("loc"); a role whose column cannot be guessed is now left to choose instead of taking the first column.
+- Plots of data with Thai names: Thai text was drawn as empty boxes in the browser and as dots in PDF downloads. These plots now use the Chulabhorn font bundled with the app; their PDF holds a 300 dpi picture, because pdf() cannot use a font file. Plots without Thai text are unchanged.
 - A trait without values in one environment stopped the analysis of all of them; that environment is now left out with a note.
 - Plain messages for a wrong block column (no error degrees of freedom), for Run without variables (names the missing ones) and for incomplete GxE data (names the missing cells).
 

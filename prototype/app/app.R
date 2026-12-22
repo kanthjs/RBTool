@@ -18,6 +18,7 @@ if (FALSE) {
   ggplot2::ggplot
   svglite::svglite
   ragg::agg_png
+  systemfonts::register_font
   jsonlite::base64_enc
   htmltools::htmlEscape
 }

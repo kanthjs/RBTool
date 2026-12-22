@@ -31,7 +31,7 @@ observeEvent(input$go_gxe, {
     r$res$kind <- input$gxe_kind
     r$res$missing <- unlist(lapply(input$gxe_trait, function(t) pb_empty_env_notes(d, t, input$gxe_env)))
   }
-  rv$gxe <- r$res; rv$gxe_err <- r$err; rv$gxe_set <- settings_of("gxe", stale_extra$gxe); rv$gxe_name <- gxe_dat()$name; rv$gxe_check <- gxe_check()
+  rv$gxe <- r$res; rv$gxe_err <- r$err; rv$gxe_set <- settings_of("gxe", stale_extra$gxe); rv$gxe_name <- gxe_dat()$name; rv$gxe_check <- gxe_check(); rv$gxe_th <- run_has_thai("gxe", gxe_dat()$d)
 })
 output$gxe_msg <- msg_ui("gxe", "Run GxE analysis")
 track_stale("gxe", "gxe", stale_extra$gxe)
@@ -214,6 +214,6 @@ output$dl_gxe_xlsx <- downloadHandler("pbtools_gxe.xlsx", function(file) write_x
 output$dl_gxe_doc <- downloadHandler("pbtools_gxe_report.doc", function(file) {
   r <- rv$gxe; req(r)
   make_report(file, paste("GxE analysis:", gxe_label[[r$kind]]), rv$gxe_name, rv$gxe_set, method_text(r$kind, r), gxe_tables(),
-              plot = tryCatch(gxe_plot_obj(), error = function(e) NULL),
+              plot = tryCatch(with_font("gxe", gxe_plot_obj()), error = function(e) NULL),
               notes = if (r$kind %in% c("ammi", "gge", "waasb", "mtsi")) unlist(gxe_reading(r), use.names = FALSE), pkgs = c("metan", if (r$kind == "shukla") "nlme"))
 })
