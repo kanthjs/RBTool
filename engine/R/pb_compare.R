@@ -47,20 +47,20 @@ pb_pairs_emmeans <- function(m, geno, type, alpha, control, lv) {
   ct <- if (type == "Tukey") emmeans::contrast(emm, "revpairwise", adjust = "tukey")
         else emmeans::contrast(emm, "trt.vs.ctrl", ref = match(control, lv), adjust = "dunnettx")
   ci <- as.data.frame(stats::confint(ct, level = 1 - alpha, adjust = if (type == "Tukey") "tukey" else "dunnettx"))
-  pr <- strsplit(as.character(ci$contrast), " - ", fixed = TRUE)
-  # emmeans writes numeric-looking levels with the factor name in front ("Gen2 - Gen1"); take it off
-  pr <- lapply(pr, function(x) ifelse(x %in% lv, x, substring(x, nchar(geno) + 1)))
+  # the pair of each contrast from its coefficients (+1 and -1), not from its label: emmeans rewrites names with
+  # "-", "/" or only digits in the labels, and " - " inside a name cannot be told from the minus sign
+  co <- as.matrix(stats::coef(ct)[, -1, drop = FALSE])
   lo <- grep("LCL$|lower.CL$", names(ci), value = TRUE); up <- grep("UCL$|upper.CL$", names(ci), value = TRUE)
-  data.frame(`Genotype i` = vapply(pr, `[`, "", 1), `Genotype j` = vapply(pr, `[`, "", 2), Difference = ci$estimate,
+  data.frame(`Genotype i` = lv[apply(co, 2, which.max)], `Genotype j` = lv[apply(co, 2, which.min)], Difference = ci$estimate,
              Lower = ci[[lo]], Upper = ci[[up]], check.names = FALSE)
 }
 pb_pairs_multcomp <- function(m, geno, type, alpha, control, lv) {
-  K <- if (type == "Tukey") "Tukey" else multcomp::contrMat(stats::setNames(rep(1, length(lv)), lv), type = "Dunnett", base = match(control, lv))
+  # contrMat() writes the contrasts in the order glht() keeps, so the pairs come from its rows, not from the labels
+  K <- multcomp::contrMat(stats::setNames(rep(1, length(lv)), lv), type = type, base = if (type == "Tukey") 1 else match(control, lv))
   lf <- list(K); names(lf) <- geno
   gl <- suppressWarnings(multcomp::glht(m, linfct = do.call(multcomp::mcp, lf)))
   ci <- stats::confint(gl, level = 1 - alpha)$confint
-  pr <- strsplit(rownames(ci), " - ", fixed = TRUE)
-  data.frame(`Genotype i` = vapply(pr, `[`, "", 1), `Genotype j` = vapply(pr, `[`, "", 2), Difference = ci[, "Estimate"],
+  data.frame(`Genotype i` = lv[apply(K, 1, which.max)], `Genotype j` = lv[apply(K, 1, which.min)], Difference = ci[, "Estimate"],
              Lower = ci[, "lwr"], Upper = ci[, "upr"], check.names = FALSE)
 }
 

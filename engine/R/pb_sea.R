@@ -16,17 +16,20 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
   desc <- pb_descriptive(data, traits, env)
   if (is.null(env)) { env <- ".env"; data[[env]] <- "1" }
   data[[env]] <- pb_factor(data[[env]])
+  skipped <- pb_skipped_envs(data, traits, env)
   exclude_check <- isTRUE(exclude_check) && random && design %in% c("AugRCB", "AugLS")
 
   out <- list(summary = list(), varcomp = list(), lrt = list(), means = list(), diag = list(), formulas = list(), models = list(), sed = list())
   for (tr in traits) for (e in levels(data[[env]])) {
-    d <- data[data[[env]] == e, , drop = FALSE]
+    d <- data[which(data[[env]] == e), , drop = FALSE]
     n_read <- nrow(d)
     d[[tr]] <- pb_num(d[[tr]])
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, block, column, rep)) d[[v]] <- pb_factor(d[[v]])
+    if (!nrow(d)) next   # not measured here; named in `skipped`
     if (nrow(d) < 3 || nlevels(d[[geno]]) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
     pb_need_levels(d, c(block, column, rep), if (env != ".env") e)
+    if (design == "RCB") pb_need_error_df(d, geno, block, if (env != ".env") e)
     reps <- pb_harmonic(table(d[[geno]]))
     longer_row <- FALSE
     if (design == "LatinRowCol") {
@@ -84,9 +87,15 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$descriptive <- desc
   res$random <- random; res$design <- design; res$single_env <- identical(env, ".env")
   if (res$single_env) for (k in c("summary", "varcomp", "lrt", "means", "diag", "sed")) if (!is.null(res[[k]])) res[[k]]$Environment <- NULL
-  res$missing <- pb_missing_notes(res$summary)
+  res$missing <- c(skipped, pb_missing_notes(res$summary))
   res
 }
+
+# Notes on the environments without values of a trait; stops when a trait has no values at all
+pb_skipped_envs <- function(data, traits, env) unlist(lapply(traits, function(tr) {
+  if (all(is.na(pb_num(data[[tr]])))) stop(sprintf("Column %s has no numbers.", tr), call. = FALSE)
+  pb_empty_env_notes(data, tr, env)
+}))
 
 # Standard (fixed-effect) analysis of variance of an RCBD, per trait and environment: y = block + genotype + error,
 # fitted with stats::lm (blocks fixed), sequential sums of squares (stats::anova; block first, so genotype is adjusted
@@ -99,16 +108,21 @@ pb_sea_anova <- function(data, traits, geno, block, env = NULL) {
   desc <- pb_descriptive(data, traits, env)
   if (is.null(env)) { env <- ".env"; data[[env]] <- "1" }
   data[[env]] <- pb_factor(data[[env]])
+  skipped <- pb_skipped_envs(data, traits, env)
   out <- list(summary = list(), anova = list(), means = list(), diag = list(), formulas = list(), models = list(), sed = list())
   for (tr in traits) for (e in levels(data[[env]])) {
-    d <- data[data[[env]] == e, , drop = FALSE]; n_read <- nrow(d)
+    d <- data[which(data[[env]] == e), , drop = FALSE]; n_read <- nrow(d)
     d[[tr]] <- pb_num(d[[tr]]); d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, block)) d[[v]] <- pb_factor(d[[v]])
+    if (!nrow(d)) next   # not measured here; named in `skipped`
     if (nrow(d) < 3 || nlevels(d[[geno]]) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
     pb_need_levels(d, block, if (env != ".env") e)
+    pb_need_error_df(d, geno, block, if (env != ".env") e)
     f1 <- sprintf("`%s` ~ `%s` + `%s`", tr, block, geno)
     m <- stats::lm(stats::as.formula(f1), data = d)
     a <- as.data.frame(stats::anova(m))
+    if (nrow(a) != 3) stop(sprintf("Genotype and block cannot be separated%s: every genotype is in its own block. Check the genotype and block columns.",
+                                   if (env != ".env") paste0(" in environment ", e) else ""), call. = FALSE)
     an <- data.frame(Trait = tr, Environment = e, Source = c("Block", "Genotype", "Error"), Df = a$Df, `Sum Sq` = a$`Sum Sq`,
                      `Mean Sq` = a$`Mean Sq`, `F value` = a$`F value`, `Pr(>F)` = a$`Pr(>F)`, check.names = FALSE)
     an <- rbind(an, data.frame(Trait = tr, Environment = e, Source = "Total", Df = sum(a$Df), `Sum Sq` = sum(a$`Sum Sq`),
@@ -132,7 +146,7 @@ pb_sea_anova <- function(data, traits, geno, block, env = NULL) {
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$descriptive <- desc
   res$random <- FALSE; res$design <- "RCB"; res$method <- "anova"; res$single_env <- identical(env, ".env")
   if (res$single_env) for (k in c("summary", "anova", "means", "diag", "sed")) if (!is.null(res[[k]])) res[[k]]$Environment <- NULL
-  res$missing <- pb_missing_notes(res$summary)
+  res$missing <- c(skipped, pb_missing_notes(res$summary))
   res
 }
 

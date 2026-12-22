@@ -5,29 +5,30 @@ sea_dat <- data_server(input, "sea")
 row_label <- function(design) if (design %in% c("RowCol", "AugLS", "LatinRowCol")) "Row" else if (design %in% c("RCB", "AugRCB")) "Block (replicate)" else "Block (incomplete block)"
 raw_vars_ui <- function(p, dat, design, multi_trait = TRUE, need_env = FALSE) {
   d <- dat$d; cl <- names(d); e <- dat$ex; num <- trait_cols(d)
+  by_row <- design %in% c("RowCol", "AugLS", "LatinRowCol"); g <- guess_roles(d, if (by_row) "row" else "block")
   tagList(
-    role_select(paste0(p, "_trait"), if (multi_trait) "Trait(s) to analyse" else "Trait", num, e$trait, "yield|^y$|weight|height", multiple = multi_trait),
-    role_select(paste0(p, "_geno"), "Genotype (entry, variety, line)", cl, e$geno, "gen|entry|line|variet|cultivar|clone"),
+    role_select(paste0(p, "_trait"), if (multi_trait) "Trait(s) to analyse" else "Trait", num, e$trait %||% guess_trait(num), multiple = multi_trait),
+    role_select(paste0(p, "_geno"), "Genotype (entry, variety, line)", cl, e$geno %||% g$geno),
     role_select(paste0(p, "_env"), if (need_env) "Environment (site, season, year)" else "Environment (site), if the file has several", cl,
-                if (!is.null(e)) e$env %||% "" else NULL, "^env|site|loc|trial|season|year", optional = !need_env),
-    role_select(paste0(p, "_block"), row_label(design), cl, e$block, if (design %in% c("RowCol", "AugLS", "LatinRowCol")) "^row" else "block|blk|^rep"),
-    if (pb_needs_column(design)) role_select(paste0(p, "_col"), "Column", cl, e$column, "^col"),
-    if (pb_needs_rep(design)) role_select(paste0(p, "_rep"), "Replicate", cl, e$rep, "^rep"))
+                if (!is.null(e)) e$env %||% "" else g$env, optional = !need_env),
+    role_select(paste0(p, "_block"), row_label(design), cl, e$block %||% g$block),
+    if (pb_needs_column(design)) role_select(paste0(p, "_col"), "Column", cl, e$column %||% guess_col(cl, role_rx[["column"]])),
+    if (pb_needs_rep(design)) role_select(paste0(p, "_rep"), "Replicate", cl, e$rep %||% guess_col(cl, "^rep|^ซ้ำ")))
 }
 output$sea_vars <- renderUI(raw_vars_ui("sea", sea_dat(), "RCB"))
 
 observeEvent(input$go_sea, {
-  if (!length(input$sea_trait) || !nzchar(input$sea_geno %||% "") || !nzchar(input$sea_block %||% "")) {
-    rv$sea <- NULL; rv$sea_err <- "The variables are not chosen yet (step 4). Wait for the lists to appear, then press Run again."; return() }
+  if (!is.null(m <- roles_missing("sea", 4, c("trait", "geno", "block")))) { rv$sea <- NULL; rv$sea_err <- m; return() }
   d <- sea_dat()$d
   anova <- identical(input$sea_method, "anova")
   r <- run_safe(withProgress(message = if (anova) "Computing the analysis of variance" else "Fitting the mixed models", value = 0.4,
     if (anova) pb_sea_anova(d, input$sea_trait, input$sea_geno, input$sea_block, env = input$sea_env)
     else pb_sea(d, input$sea_trait, input$sea_geno, "RCB", input$sea_block, env = input$sea_env, random = input$sea_random == "random")))
-  rv$sea <- r$res; rv$sea_err <- r$err; rv$sea_set <- settings_of("sea"); rv$sea_name <- sea_dat()$name
+  rv$sea <- r$res; rv$sea_err <- r$err; rv$sea_set <- settings_of("sea"); rv$sea_name <- sea_dat()$name; rv$sea_check <- sea_check(); rv$sea_th <- run_has_thai("sea", sea_dat()$d)
 })
 output$sea_msg <- msg_ui("sea", "Run single-environment analysis")
 track_stale("sea", "sea")
+sea_check <- check_server("sea", sea_dat)
 
 sea_thai <- function(r) {
   s <- r$summary; n_env <- if (is.null(s$Environment)) 1 else length(unique(s$Environment))
@@ -54,6 +55,7 @@ output$sea_results <- renderUI({
   r <- rv$sea; req(r)
   s <- r$summary
   tagList(
+    if (length(rv$sea_check$problems)) check_box(rv$sea_check),
     missing_box(r$missing),
     result_card("สรุปผล (ภาษาไทย)", p(lang = "th", sea_thai(r)), p(lang = "th", class = "text-muted small mb-0", "สรุปนี้สร้างจากโปรแกรม ควรอ่านร่วมกับบริบทของการทดลอง"), copy = "cp_sea_th", copy_label = "คัดลอก"),
     result_card("Descriptive statistics", html_table(fmt_df(r$descriptive)), copy = "cp_sea_desc",
@@ -112,6 +114,6 @@ output$dl_sea_xlsx <- downloadHandler("pbtools_single_environment.xlsx", functio
 output$dl_sea_doc <- downloadHandler("pbtools_single_environment_report.doc", function(file) {
   r <- rv$sea; req(r)
   make_report(file, "Single-environment analysis", rv$sea_name, rv$sea_set, method_text("sea", r), sea_tables(),
-              plot = tryCatch(sea_plot_obj(), error = function(e) NULL), diag = sea_diag_fn,
+              plot = tryCatch(with_font("sea", sea_plot_obj()), error = function(e) NULL), diag = sea_diag_fn,
               pkgs = c(if (!identical(r$method, "anova")) "lme4", "emmeans", if (!is.null(sea_pw())) (if (isTRUE(sea_pw()$classic)) "agricolae" else "multcomp")))
 })

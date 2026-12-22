@@ -7,16 +7,15 @@ gxe_multi <- reactiveVal(FALSE)
 observe(gxe_multi(identical(input$gxe_kind, "mtsi")))
 output$gxe_vars <- renderUI({
   dat <- gxe_dat(); d <- dat$d; cl <- names(d); e <- dat$ex
-  mt <- gxe_multi(); num <- trait_cols(d)
-  tagList(if (mt) role_select("gxe_trait", "Traits (two or more)", num, e$trait, "yield|^y$", multiple = TRUE) else role_select("gxe_trait", "Trait", num, e$trait[1], "yield|^y$"),
+  mt <- gxe_multi(); num <- trait_cols(d); g <- guess_roles(d, "rep")
+  tagList(if (mt) role_select("gxe_trait", "Traits (two or more)", num, e$trait %||% guess_trait(num), multiple = TRUE) else role_select("gxe_trait", "Trait", num, e$trait[1] %||% guess_trait(num)),
           if (mt) selectizeInput("gxe_lower", "Traits where LOWER is better (e.g. days to flowering, plant height, disease score)", num, e$lower, multiple = TRUE),
-          role_select("gxe_geno", "Genotype", cl, e$geno, "gen|entry|line|variet"),
-          role_select("gxe_env", "Environment", cl, e$env, "^env|site|loc|trial|season|year"),
-          role_select("gxe_rep", "Replicate (block)", cl, e$rep %||% e$block, "^rep|block|blk"))
+          role_select("gxe_geno", "Genotype", cl, e$geno %||% g$geno),
+          role_select("gxe_env", "Environment", cl, e$env %||% g$env),
+          role_select("gxe_rep", "Replicate (block)", cl, e$rep %||% e$block %||% g$block))
 })
 observeEvent(input$go_gxe, {
-  if (!length(input$gxe_trait) || !all(nzchar(c(input$gxe_trait, input$gxe_geno %||% "", input$gxe_env %||% "", input$gxe_rep %||% "")))) {
-    rv$gxe <- NULL; rv$gxe_err <- "The variables are not chosen yet (step 3). Wait for the lists to appear, then press Run again."; return() }
+  if (!is.null(m <- roles_missing("gxe", 3, c("trait", "geno", "env", "rep")))) { rv$gxe <- NULL; rv$gxe_err <- m; return() }
   d <- gxe_dat()$d; a <- list(d, input$gxe_trait, input$gxe_geno, input$gxe_env, input$gxe_rep)
   r <- run_safe(withProgress(message = "Computing", value = 0.4, switch(input$gxe_kind,
     fw = do.call(pb_fw, a),
@@ -28,11 +27,15 @@ observeEvent(input$go_gxe, {
     waasb = do.call(pb_waasb, c(a, list(higher = !isFALSE(input$gxe_waasb_higher)))),
     mtsi = do.call(pb_multi_trait, c(a, list(lower = input$gxe_lower %||% character(), si = input$gxe_si %||% 15, wy = input$gxe_mt_wy %||% 50,
                                              mgidi_on = input$gxe_mgidi_on %||% "blup"))))))
-  if (!is.null(r$res)) r$res$kind <- input$gxe_kind
-  rv$gxe <- r$res; rv$gxe_err <- r$err; rv$gxe_set <- settings_of("gxe", stale_extra$gxe); rv$gxe_name <- gxe_dat()$name
+  if (!is.null(r$res)) {
+    r$res$kind <- input$gxe_kind
+    r$res$missing <- unlist(lapply(input$gxe_trait, function(t) pb_empty_env_notes(d, t, input$gxe_env)))
+  }
+  rv$gxe <- r$res; rv$gxe_err <- r$err; rv$gxe_set <- settings_of("gxe", stale_extra$gxe); rv$gxe_name <- gxe_dat()$name; rv$gxe_check <- gxe_check(); rv$gxe_th <- run_has_thai("gxe", gxe_dat()$d)
 })
 output$gxe_msg <- msg_ui("gxe", "Run GxE analysis")
 track_stale("gxe", "gxe", stale_extra$gxe)
+gxe_check <- check_server("gxe", gxe_dat, block = "rep", complete = "need")
 
 gxe_label <- c(fw = "Finlay-Wilkinson regression", er = "Eberhart-Russell regression", shukla = "Shukla's stability variance", stats = "Stability statistics", ammi = "AMMI", gge = "GGE biplot",
                waasb = "WAASB / WAASBY", mtsi = "Multi-trait selection (MTSI / MGIDI)")
@@ -101,6 +104,8 @@ output$gxe_results <- renderUI({
   live <- function(id, ui) if (r$kind == "waasb") uiOutput(id) else ui
   tb <- isolate(gxe_tables())
   tagList(
+    if (length(rv$gxe_check$problems)) check_box(rv$gxe_check),
+    missing_box(r$missing),
     result_card("สรุปผล (ภาษาไทย)", live("gxe_waasb_th", p(lang = "th", gxe_thai(r))), copy = "cp_gxe_th", copy_label = "คัดลอก"),
     if (r$kind == "mtsi" && length(r$dropped)) note_box(sprintf("Left out of MGIDI because their genotype BLUPs do not vary (no genetic variance across environments): %s. Choose \"Genotype means\" to use them.", paste(r$dropped, collapse = ", "))),
     if (r$kind == "mtsi" && is.null(r$mgidi)) note_box("MGIDI needs at least two traits with genetic variance. Choose \"Genotype means\" in step 4 (Selection), or other traits."),
@@ -209,6 +214,6 @@ output$dl_gxe_xlsx <- downloadHandler("pbtools_gxe.xlsx", function(file) write_x
 output$dl_gxe_doc <- downloadHandler("pbtools_gxe_report.doc", function(file) {
   r <- rv$gxe; req(r)
   make_report(file, paste("GxE analysis:", gxe_label[[r$kind]]), rv$gxe_name, rv$gxe_set, method_text(r$kind, r), gxe_tables(),
-              plot = tryCatch(gxe_plot_obj(), error = function(e) NULL),
+              plot = tryCatch(with_font("gxe", gxe_plot_obj()), error = function(e) NULL),
               notes = if (r$kind %in% c("ammi", "gge", "waasb", "mtsi")) unlist(gxe_reading(r), use.names = FALSE), pkgs = c("metan", if (r$kind == "shukla") "nlme"))
 })

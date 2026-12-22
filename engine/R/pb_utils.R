@@ -23,6 +23,24 @@ pb_need_levels <- function(d, vars, where = NULL, labels = vars) {
                  labels[i], if (length(where)) paste0(" in environment ", where) else "", if (length(where)) " in every environment" else ""), call. = FALSE)
 }
 
+# Stop with a plain message when an RCBD leaves no degrees of freedom for the error, usually because the wrong column
+# was chosen as the block (a different value on every plot).
+pb_error_df <- function(d, geno, block) nrow(d) + 1 - sum(vapply(c(geno, block), function(v) nlevels(droplevels(factor(d[[v]]))), 0L))
+pb_need_error_df <- function(d, geno, block, where = NULL, labels = c(geno, block)) {
+  n <- vapply(c(geno, block), function(v) nlevels(droplevels(factor(d[[v]]))), 0L)
+  if (pb_error_df(d, geno, block) < 1)
+    stop(sprintf("No degrees of freedom are left for the error%s: %d plots, %d levels of %s and %d levels of %s. Check that %s is the block (replicate) column and that the genotypes are replicated.",
+                 if (length(where)) paste0(" in environment ", where) else "", nrow(d), n[1], labels[1], n[2], labels[2], labels[2]), call. = FALSE)
+}
+
+# Environments without a single value of a trait are left out of its analysis (a trait is often not measured at every
+# site); this note names them. Returns character() when every environment has values.
+pb_empty_env_notes <- function(data, trait, env) {
+  e <- pb_factor(data[[env]]); has <- tapply(!is.na(pb_num(data[[trait]])), e, any)
+  gone <- names(has)[!has]
+  if (length(gone)) sprintf("%s has no values in %s; left out of the analysis.", trait, paste(gone, collapse = ", ")) else character()
+}
+
 # PBTools stops when fewer than 80% of the rows have a value ("Too many missing observations"); the engine
 # goes on and returns this note instead (user decision, 2026-11-28).
 # `s` is a summary table with Trait, `N read`, `N used` and, per environment, Environment.
@@ -44,12 +62,81 @@ pb_bind <- function(l) {
   out
 }
 
+# Cells read as missing values
+pb_na_strings <- c("NA", "", ".", "-", "N/A", "#N/A", "#DIV/0!", "#VALUE!")
+
 pb_read_table <- function(path, name = path) {
   ext <- tolower(tools::file_ext(name))
-  d <- if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(path, na = c("", "NA", ".")))
-       else if (ext %in% c("txt", "tsv")) utils::read.delim(path, check.names = FALSE, na.strings = c("NA", "", "."))
-       else utils::read.csv(path, check.names = FALSE, na.strings = c("NA", "", "."))
-  names(d) <- trimws(names(d))
+  sep <- NULL; above <- 0L   # lines above the header
+  if (ext %in% c("xlsx", "xls")) {
+    d <- as.data.frame(readxl::read_excel(path, na = pb_na_strings, guess_max = 10000, .name_repair = "minimal"))
+  } else {
+    x <- pb_decode(readBin(path, "raw", file.size(path)))
+    x <- strsplit(x, "\r\n|\n|\r")[[1]]
+    has_sep <- grepl("^sep=.$", x)   # "sep=;" may stand on the first line of a file for Excel
+    head_at <- which(nzchar(trimws(x)) & !has_sep)[1]
+    if (is.na(head_at)) stop("The file is empty.", call. = FALSE)
+    above <- head_at - 1L
+    sep <- if (any(has_sep[seq_len(above)])) substring(x[has_sep][1], 5) else pb_guess_sep(x[head_at])
+    x <- x[head_at:length(x)]
+    # rows longer than the header (a separator at the end of the data rows) would shift the column names: pad the header
+    con <- textConnection(x, encoding = "UTF-8"); n <- utils::count.fields(con, sep = sep, quote = "\"", comment.char = ""); close(con)
+    if (!is.na(n[1]) && max(n, na.rm = TRUE) > n[1]) x[1] <- paste0(x[1], strrep(sep, max(n, na.rm = TRUE) - n[1]))
+    d <- utils::read.table(text = x, sep = sep, header = TRUE, quote = "\"", fill = TRUE, comment.char = "", check.names = FALSE,
+                           na.strings = pb_na_strings, strip.white = TRUE, blank.lines.skip = FALSE,
+                           stringsAsFactors = FALSE, row.names = NULL)
+  }
+  pb_tidy_table(d, decimal_comma = identical(sep, ";"), above = above)
+}
+
+# Text of a file as UTF-8. Excel saves "CSV" on a Thai Windows in code page 874 and "Unicode text" in UTF-16. Both are
+# decoded here by code point instead of iconv(), whose list of encodings is not the same in the browser (webR).
+pb_decode <- function(b) {
+  if (length(b) >= 3 && identical(as.integer(b[1:3]), c(239L, 187L, 191L))) b <- b[-(1:3)]
+  else if (length(b) >= 2 && as.integer(b[1]) + as.integer(b[2]) == 509L && as.integer(b[1]) %in% c(254L, 255L)) {
+    v <- as.integer(b[-(1:2)]); v <- v[seq_len(2 * (length(v) %/% 2))]
+    odd <- v[c(TRUE, FALSE)]; even <- v[c(FALSE, TRUE)]
+    u <- if (as.integer(b[1]) == 255L) odd + 256L * even else 256L * odd + even
+    return(intToUtf8(u[u > 0], allow_surrogate_pairs = TRUE))
+  }
+  b <- b[b != as.raw(0)]
+  x <- rawToChar(b)
+  if (validUTF8(x)) { Encoding(x) <- "UTF-8"; return(x) }
+  v <- as.integer(b); u <- v
+  u[v >= 128L] <- 65533L                                            # replacement character for the unused bytes
+  thai <- (v >= 161L & v <= 218L) | (v >= 223L & v <= 251L); u[thai] <- v[thai] - 160L + 3584L   # U+0E01 onwards
+  other <- c(`128` = 8364L, `133` = 8230L, `145` = 8216L, `146` = 8217L, `147` = 8220L, `148` = 8221L, `149` = 8226L, `150` = 8211L, `151` = 8212L, `160` = 32L)
+  k <- match(v, as.integer(names(other))); u[!is.na(k)] <- other[k[!is.na(k)]]
+  intToUtf8(u)
+}
+
+# Column separator, from the header line (text in quotes does not count)
+pb_guess_sep <- function(header) {
+  h <- gsub("\"[^\"]*\"", "", header)
+  n <- vapply(c(",", "\t", ";"), function(s) sum(strsplit(h, "")[[1]] == s), 0)
+  if (max(n) == 0) "," else names(n)[which.max(n)]
+}
+
+# Tidy a table as read: no blank rows, no empty columns without a name, unique column names, and numbers typed with
+# thousands separators ("3,285.7") or, in semicolon files, decimal commas ("5,2") read as numbers. Row names keep the
+# row numbers of the table before blank rows were dropped, so that messages can name the row.
+pb_tidy_table <- function(d, decimal_comma = FALSE, above = 0L) {
+  n <- trimws(names(d)); n[is.na(n)] <- ""
+  empty <- vapply(d, function(v) all(is.na(v)), NA, USE.NAMES = FALSE)
+  keep <- !(empty & !nzchar(n))
+  d <- d[keep]; n <- n[keep]
+  n[!nzchar(n)] <- paste("Column", which(keep)[!nzchar(n)])
+  names(d) <- make.unique(n, sep = "_")
+  rownames(d) <- seq_len(nrow(d)) + above
+  if (ncol(d)) d <- d[rowSums(!is.na(d)) > 0, , drop = FALSE]
+  for (j in seq_along(d)) if (is.character(d[[j]])) {
+    v <- trimws(d[[j]]); ok <- !is.na(v)
+    hit <- ok & grepl(if (decimal_comma) "^-?[0-9]+,[0-9]+$" else "^-?[0-9]{1,3}(,[0-9]{3})+([.][0-9]+)?$", v)
+    if (!any(hit)) next
+    v[hit] <- if (decimal_comma) sub(",", ".", v[hit], fixed = TRUE) else gsub(",", "", v[hit], fixed = TRUE)
+    num <- !is.na(pb_num(v[ok]))
+    if (mean(num) > 0.8) d[[j]] <- if (all(num)) pb_num(v) else v
+  }
   d
 }
 
