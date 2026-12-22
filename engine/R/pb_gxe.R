@@ -5,10 +5,16 @@
 pb_gxe_data <- function(data, trait, geno, env, rep) {
   pb_check_cols(data, trait, geno, env, rep)
   d <- data.frame(ENV = pb_factor(data[[env]]), GEN = pb_factor(data[[geno]]), REP = pb_factor(data[[rep]]), Y = pb_num(data[[trait]]))
-  d <- d[!is.na(d$Y), ]
+  d <- droplevels(d[stats::complete.cases(d), ])   # an environment without values of the trait is left out
+  if (!nrow(d)) stop(sprintf("Column %s has no numbers.", trait), call. = FALSE)
   if (nlevels(droplevels(d$ENV)) < 3) stop("GxE and stability analyses need at least three environments.", call. = FALSE)
   if (nlevels(droplevels(d$GEN)) < 3) stop("GxE and stability analyses need at least three genotypes.", call. = FALSE)
-  if (any(table(d$GEN, d$ENV) == 0)) stop("Every genotype must be tested in every environment (the data are not complete).", call. = FALSE)
+  gap <- which(table(d$GEN, d$ENV) == 0, arr.ind = TRUE)
+  if (nrow(gap)) {
+    nm <- paste(levels(d$GEN)[gap[, 1]], "in", levels(d$ENV)[gap[, 2]])
+    stop("Every genotype must be tested in every environment (the data are not complete). Missing: ", paste(utils::head(nm, 5), collapse = ", "),
+         if (length(nm) > 5) sprintf(" and %d more", length(nm) - 5), ". Leave out these genotypes or environments, or use the mixed model on the Multi-environment page.", call. = FALSE)
+  }
   for (e in levels(droplevels(d$ENV))) pb_need_levels(d[d$ENV == e, ], "REP", e, labels = rep)
   droplevels(d)
 }
@@ -59,8 +65,9 @@ pb_shukla_gls <- function(cell) {
   m <- nlme::gls(Y ~ GEN + ENV, data = cell, weights = nlme::varIdent(form = ~ 1 | GEN))
   iv <- nlme::intervals(m)
   ratio <- rbind(c(1, 1, 1), as.matrix(iv$varStruct)); sig <- iv$sigma
-  lv <- levels(cell$GEN); first <- setdiff(lv, sub("^.*\\.", "", rownames(iv$varStruct)))
-  rownames(ratio) <- c(first, sub("^.*\\.", "", rownames(iv$varStruct)))
+  lv <- levels(cell$GEN); nm <- rownames(iv$varStruct)   # the genotype names as they are (they may hold a ".")
+  first <- setdiff(lv, nm)
+  rownames(ratio) <- c(first, nm)
   out <- data.frame(Genotype = rownames(ratio), Lower = ratio[, 1] * sig[["lower"]], Estimate = ratio[, 2] * sig[["est."]], Upper = ratio[, 3] * sig[["upper"]])
   out <- out[match(lv, out$Genotype), ]; rownames(out) <- NULL
   out

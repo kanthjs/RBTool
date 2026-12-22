@@ -26,8 +26,8 @@ plot_layout <- mini_table(c("Env", "Rep", "Genotype", "Yield", "Height"), list(
   c("E1", "3", "G15", "2870.0", "98"), c("E2", "1", "G1", "4120.5", "."), c("...", "...", "...", "...", "...")))
 layout_rules <- function(...) tags$ul(class = "layout-rules",
   tags$li("แถวแรกเป็นชื่อคอลัมน์ ชื่อใดก็ได้ (เลือกคอลัมน์ให้ตรงบทบาทในขั้น Variables)"),
-  ..., tags$li("ค่าที่หายไป: เว้นว่าง หรือใส่ NA หรือ ."),
-  tags$li(".csv (คั่นด้วยจุลภาค), .txt (คั่นด้วย tab), .xlsx หรือ .xls: อ่านชีตแรกของไฟล์ Excel"))
+  ..., tags$li("ค่าที่หายไป: เว้นว่าง หรือใส่ NA, . หรือ -"),
+  tags$li(".csv, .txt (คั่นด้วยจุลภาค, tab หรือ ;), .xlsx หรือ .xls: อ่านชีตแรกของไฟล์ Excel ชื่อคอลัมน์และข้อมูลเป็นภาษาไทยได้"))
 long_rule <- tags$li(strong("หนึ่งแถว = หนึ่งแปลง"), " (รูปแบบยาว): ซ้ำ/บล็อกเป็นแถว ไม่แยกเป็นคอลัมน์ Rep1 | Rep2 | Rep3")
 layout_help <- function(page) {
   plots <- tagList(p(class = "mb-1", "ตัวอย่างโครงสร้างข้อมูล (ข้อมูลรายแปลง):"), plot_layout,
@@ -77,12 +77,24 @@ numeric_like <- function(d) names(d)[vapply(d, function(v) {
 }, NA)]
 # numeric columns for the trait list, with names of design columns (block, rep, row, plot, ...) last, so that a
 # numbered block column such as "Blk" is not preselected as the trait
-design_col_rx <- "block|blk|^rep|^row|^col|^env|site|loc|trial|season|year|^gen|entry|^line|variet|cultivar|clone|plot|^id$|^no$|^n$"
+design_col_rx <- "block|blk|^rep|^row|^col|^env|site|^loc|trial|season|year|^gen|entry|^line|variet|cultivar|clone|plot|^id$|^no$|^n$|พันธุ์|สถานที่|บล็อก|บล๊อก|^ซ้ำ|^แถว|^แปลง|^ปี|ฤดู|ลำดับ|^ที่$"
+# names that tell the role of a column, in English and Thai
+role_rx <- c(trait = "yield|^y$|weight|height|ผลผลิต|น้ำหนัก|ความสูง",
+             geno = "^gen|genotype|entry|^line|variet|cultivar|clone|hybrid|accession|พันธุ์",
+             env = "^env|site|^loc|trial|season|year|สถานที่|สภาพแวดล้อม|จังหวัด|ฤดู|^ปี",
+             block = "block|blk|^rep|บล็อก|บล๊อก|^ซ้ำ", rep = "^rep|block|blk|^ซ้ำ|บล็อก|บล๊อก", row = "^row|^แถว", column = "^col|คอลัมน์|สดมภ์")
+# The genotype, environment and block columns of a data set guessed from their names, never the same column twice;
+# "" when no name fits, so that the user chooses instead of getting the first column.
+guess_roles <- function(d, block = "block") {
+  cl <- names(d); g <- guess_col(cl, role_rx[["geno"]]); e <- guess_col(cl, role_rx[["env"]], g)
+  list(geno = g, env = e, block = guess_col(cl, role_rx[[block]], c(g, e)))
+}
 trait_cols <- function(d) { num <- numeric_like(d); des <- grepl(design_col_rx, num, ignore.case = TRUE); c(num[!des], num[des]) }
 
-# a select input for one role, preset from the example or guessed from the column names
-role_select <- function(id, label, cols, preset, rx, avoid = character(), optional = FALSE, multiple = FALSE) {
-  sel <- if (!is.null(preset)) preset else guess_col(cols, rx, avoid, if (optional) "" else cols[1])
-  ch <- if (optional) c("(none)" = "", cols) else cols
+# a select input for one role; `sel` is the column preset from the example or guessed from the names ("" = none fits)
+role_select <- function(id, label, cols, sel, optional = FALSE, multiple = FALSE) {
+  if (is.null(sel) || !length(sel)) sel <- ""
+  ch <- if (optional) c("(none)" = "", cols) else if (identical(sel, "")) c("(เลือกคอลัมน์)" = "", cols) else cols
   selectInput(id, label, ch, selected = sel, multiple = multiple)
 }
+guess_trait <- function(num) guess_col(num, role_rx[["trait"]], default = if (length(num)) num[1] else "")

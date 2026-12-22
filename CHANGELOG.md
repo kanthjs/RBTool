@@ -7,6 +7,19 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 
 First version for general use.
 
+### Added (2026-12-22)
+- Data check under the variable pickers of every screen, before Run, and again above the results when it finds something: cells that are not numbers (with their row), the same genotype twice in a block, names that differ only in case or spaces, rows without a genotype / environment / block, and missing genotype x environment cells. It only reports; the data are not changed.
+- Files: Thai CSV files saved by Excel (code page 874) and "Unicode text" (UTF-16) are read; the separator (comma, tab or semicolon) is detected in .csv and .txt; "3,285.7" and, in semicolon files, "5,2" are numbers; "-", "N/A" and Excel error cells are missing values; blank rows and unnamed empty columns are dropped; repeated column names are made unique.
+- Thai column names (พันธุ์, สถานที่, ซ้ำ, บล็อก, ผลผลิต, ...) are recognised for the variable pickers.
+- `prototype/tests/test_server.R` takes the parts to run (`screens`, `gxe`, `plots`, `data`), so that they can run at the same time.
+
+### Fixed (2026-12-22)
+- Tukey and Dunnett: genotype names with "-" or "/" (e.g. "IR64-Sub1") came out blank or cut in the pairs, and names with " - " could give wrong or missing letters. The pairs are now taken from the contrast coefficients, not from their labels.
+- Shukla, PBTools model: genotype names with a "." stopped the model.
+- Variables: a column "Block" was preselected as the environment too ("loc"); a role whose column cannot be guessed is now left to choose instead of taking the first column.
+- A trait without values in one environment stopped the analysis of all of them; that environment is now left out with a note.
+- Plain messages for a wrong block column (no error degrees of freedom), for Run without variables (names the missing ones) and for incomplete GxE data (names the missing cells).
+
 ### Changed (2026-11-28)
 - Data with more than 20% missing values (per trait and environment; per trait in one-stage and two-stage), which PBTools does not analyse: the analysis still runs and a warning above the results says which trait and environment and how many rows are missing.
 - GGE biplot: the default singular value partitioning is symmetrical, as PBTools; it was environment-focused.

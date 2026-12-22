@@ -40,6 +40,7 @@ feedback_form_url <- Sys.getenv(
 source("src/helpers.R", local = TRUE)
 source("src/style.R", local = TRUE) # brand colours and CSS (from RDstat)
 source("src/data.R", local = TRUE) # examples, data step, variable pickers
+source("src/data_check.R", local = TRUE) # check of the data before the analysis
 source("src/ui_screens.R", local = TRUE) # the three analysis screens
 source("src/gxe_interpret.R", local = TRUE) # Thai reading of the AMMI and GGE biplots
 source("report.R", local = TRUE) # Word report, method paragraphs

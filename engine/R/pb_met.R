@@ -24,13 +24,17 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
   if (pb_empty(env)) stop("Choose the environment column.", call. = FALSE)
   pb_check_cols(data, traits, geno, block, column, rep, env)
   data <- as.data.frame(data)
+  skipped <- pb_skipped_envs(data, traits, env)
   out <- list(info = list(), varcomp = list(), lrt = list(), geno = list(), env = list(), genoenv = list(), diag = list(), models = list(), formulas = list())
   for (tr in traits) {
     d <- data; d[[tr]] <- pb_num(d[[tr]]); n_read <- nrow(d)
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, env, block, column, rep)) d[[v]] <- pb_factor(d[[v]])
     if (nlevels(d[[env]]) < 2) stop("The one-stage analysis needs at least two environments.", call. = FALSE)
-    for (e in levels(d[[env]])) pb_need_levels(d[d[[env]] == e, , drop = FALSE], c(block, column, rep), e)
+    sites <- split(d, d[[env]])
+    for (e in names(sites)) pb_need_levels(sites[[e]], c(block, column, rep), e)
+    # one replicated site is enough: the error is estimated from all sites together
+    if (design == "RCB" && all(vapply(sites, pb_error_df, 0, geno = geno, block = block) < 1)) pb_need_error_df(sites[[1]], geno, block, names(sites)[1])
     longer_row <- design == "LatinRowCol" && nlevels(d[[block]]) > nlevels(d[[column]])
     g <- sprintf("`%s`", geno); y <- sprintf("`%s`", tr); ge <- sprintf("(1|%s:%s)", g, sprintf("`%s`", env)); E <- sprintf("(1|`%s`)", env)
     terms <- pb_met_terms(design, block, column, rep, env, longer_row)
@@ -73,7 +77,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
   res <- lapply(out[c("info", "varcomp", "lrt", "geno", "env", "genoenv", "diag")], pb_bind)
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$random <- random; res$method <- "one-stage"
   res$descriptive <- pb_descriptive(data, traits)
-  res$missing <- pb_missing_notes(res$info)
+  res$missing <- c(skipped, pb_missing_notes(res$info))
   res
 }
 
@@ -132,6 +136,7 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
   if (pb_empty(env)) stop("Choose the environment column.", call. = FALSE)
   pb_check_cols(data, traits, geno, block, env)
   data <- as.data.frame(data)
+  skipped <- pb_skipped_envs(data, traits, env)
   q <- function(x) sprintf("`%s`", x)
   out <- list(info = list(), anova = list(), errors = list(), geno = list(), env = list(), genoenv = list(), diag = list(), models = list(), formulas = list())
   bart <- list()
@@ -141,9 +146,10 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
     for (v in c(geno, env, block)) d[[v]] <- pb_factor(d[[v]])
     if (nlevels(d[[env]]) < 2) stop("The combined analysis needs at least two environments.", call. = FALSE)
     for (e in levels(d[[env]])) {
-      de <- d[d[[env]] == e, , drop = FALSE]
+      de <- d[which(d[[env]] == e), , drop = FALSE]
       if (nrow(de) < 3 || nlevels(droplevels(de[[geno]])) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
       pb_need_levels(de, block, e)
+      pb_need_error_df(de, geno, block, e)
     }
     f1 <- sprintf("%s ~ %s + %s:%s + %s + %s:%s", q(tr), q(env), q(env), q(block), q(geno), q(geno), q(env))
     m <- stats::lm(stats::as.formula(f1), data = d)
@@ -196,6 +202,6 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
   res$bartlett <- pb_bind(bart)
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$random <- FALSE; res$env_random <- env_random
   res$method <- "combined ANOVA"; res$descriptive <- pb_descriptive(data, traits)
-  res$missing <- pb_missing_notes(res$info)
+  res$missing <- c(skipped, pb_missing_notes(res$info))
   res
 }

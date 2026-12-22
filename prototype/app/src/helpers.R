@@ -184,7 +184,7 @@ xlsx_sheet_names <- function(x) {
 write_xlsx_tables <- function(x, file) writexl::write_xlsx(xlsx_sheet_names(x), file)
 # engine notes on traits / environments with more than 20% missing values (PBTools does not analyse them)
 missing_box <- function(notes) if (length(notes)) div(class = "alert alert-warning small", icon("triangle-exclamation"),
-  strong(" Many missing values: "), tags$ul(class = "mb-0", lapply(notes, tags$li)))
+  strong(" Missing values: "), tags$ul(class = "mb-0", lapply(notes, tags$li)))
 home_card <- function(id, icon_name, title, text, examples) bslib::card(class = "home-card",
   bslib::card_body(div(class = "icon", icon(icon_name)), h4(title), p(text), p(class = "text-muted small mb-0", examples)),
   bslib::card_footer(class = "bg-white border-0", actionButton(id, tagList("เริ่มวิเคราะห์ ", icon("arrow-right")), class = "btn-primary w-100")))

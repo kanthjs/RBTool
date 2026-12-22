@@ -10,6 +10,22 @@ col_lab <- function(p, role, default) {
   if (length(v) == 1 && nzchar(v)) v else default
 }
 
+# Message naming the roles of screen p that have no column yet, or NULL when all are chosen
+roles_missing <- function(p, step, roles) {
+  lab <- c(trait = "Trait", geno = "Genotype", env = "Environment", block = "Block", rep = "Replicate")
+  no <- roles[!vapply(roles, function(r) { v <- input[[paste0(p, "_", r)]]; length(v) > 0 && all(nzchar(v)) }, NA)]
+  if (length(no)) sprintf("ยังไม่ได้เลือกคอลัมน์ของ %s (ขั้นที่ %d Variables) เลือกแล้วกด Run อีกครั้ง", paste(lab[no], collapse = ", "), step)
+}
+# the data check shown under the variable pickers; also returned, so that the results can repeat its warnings
+check_server <- function(p, dat, block = "block", complete = "no") {
+  chk <- reactive({
+    v <- function(r) input[[paste0(p, "_", r)]] %||% ""
+    check_data(dat()$d, list(trait = v("trait"), geno = v("geno"), env = v("env"), block = v(block)), complete)
+  })
+  output[[paste0(p, "_check")]] <- renderUI(check_box(chk()))
+  chk
+}
+
 # Inputs of a screen that change its results; once they differ from the values of the last run, the results are greyed
 # out (stale_js) and a note offers to run again
 settings_of <- function(p, extra = character()) {

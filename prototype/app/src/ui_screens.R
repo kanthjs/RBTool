@@ -225,7 +225,7 @@ sea_ui <- sidebarLayout(
         layout_help("sea")
       )
     ),
-    side_step(4, "Variables", uiOutput("sea_vars")),
+    side_step(4, "Variables", uiOutput("sea_vars"), uiOutput("sea_check")),
     run_bar("go_sea", "Run single-environment analysis")
   ),
   mainPanel(
@@ -429,7 +429,7 @@ met_ui <- sidebarLayout(
       )
     ),
     data_step("met", "met", 3),
-    side_step(4, "Variables", uiOutput("met_vars")),
+    side_step(4, "Variables", uiOutput("met_vars"), uiOutput("met_check")),
     run_bar("go_met", "Run multi-environment analysis")
   ),
   mainPanel(
@@ -822,7 +822,7 @@ gxe_ui <- sidebarLayout(
       )
     ),
     data_step("gxe", "gxe", 2),
-    side_step(3, "Variables", uiOutput("gxe_vars")),
+    side_step(3, "Variables", uiOutput("gxe_vars"), uiOutput("gxe_check")),
     conditionalPanel(
       "input.gxe_kind == 'waasb'",
       side_step(

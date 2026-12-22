@@ -18,6 +18,7 @@ output$met_vars <- renderUI({
 })
 
 observeEvent(input$go_met, {
+  if (!is.null(m <- roles_missing("met", 4, c("trait", "geno", "env", "block")))) { rv$met <- NULL; rv$met_err <- m; return() }
   d <- met_dat()$d; random <- input$met_random == "random"; s1 <- NULL
   r <- run_safe(withProgress(message = if (met_mode() == "anova") "Computing the combined analysis of variance" else "Fitting the mixed models", value = 0.4, {
     if (met_mode() == "anova") {
@@ -30,10 +31,11 @@ observeEvent(input$go_met, {
       x$stage1 <- s1; x$geno_col <- "Genotype"; x
     }
   }))
-  rv$met <- r$res; rv$met_err <- r$err; rv$met_set <- settings_of("met"); rv$met_name <- met_dat()$name
+  rv$met <- r$res; rv$met_err <- r$err; rv$met_set <- settings_of("met"); rv$met_name <- met_dat()$name; rv$met_check <- met_check()
 })
 output$met_msg <- msg_ui("met", "Run multi-environment analysis")
 track_stale("met", "met")
+met_check <- check_server("met", met_dat, complete = "note")
 met_geno_col <- reactive(if (rv$met$method %in% c("one-stage", "combined ANOVA")) input$met_geno else rv$met$geno_col %||% "Genotype")
 
 met_thai <- function(r) {
@@ -53,6 +55,7 @@ output$met_results <- renderUI({
   r <- rv$met; req(r)
   gewide <- if (!is.null(r$genoenv)) { w <- stats::reshape(r$genoenv[r$genoenv$Trait == r$genoenv$Trait[1], c("Genotype", "Environment", "Mean")], idvar = "Genotype", timevar = "Environment", direction = "wide"); names(w) <- sub("^Mean[.]", "", names(w)); w }
   tagList(
+    if (length(rv$met_check$problems)) check_box(rv$met_check),
     missing_box(r$missing),
     if (identical(r$info$Weight[1], "1/SE^2")) note_box("With weights 1/SE², the variance components and SE follow lme4 1.x; PBTools 1.1 (old lme4) printed them on another scale. The means agree. See the Methods page."),
     if (identical(r$info$Weight[1], "1/SE^2") && isTRUE(r$random)) div(class = "alert alert-warning small", lang = "th", icon("triangle-exclamation"),
