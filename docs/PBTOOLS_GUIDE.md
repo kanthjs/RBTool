@@ -67,7 +67,7 @@ Single environment ฟิตแยกแต่ละลักษณะในแ�
 
 One-stage ใช้พจน์ของแผนซ้อนในสถานที่ บวก `(1|Env)` และ `(1|Geno:Env)` H² = σ²g / (σ²g + σ²ge/e + σ²e/(r·e)) ค่าเฉลี่ย GxE คือค่าทำนายที่ไม่รวมพจน์ของ block
 
-Two-stage ขั้นที่ 1 คือ BLUE ของพันธุ์ในแต่ละสถานที่ ขั้นที่ 2 คือ `Mean ~ Geno + (1|Env)` จะถ่วงน้ำหนัก 1/SE² หรือไม่ก็ได้
+Two-stage ขั้นที่ 1 คือ BLUE ของพันธุ์ในแต่ละสถานที่ ขั้นที่ 2 คือ `Mean ~ Geno + (1|Env)` จะถ่วงน้ำหนัก 1/SE² หรือไม่ก็ได้ RBTool เพิ่มน้ำหนัก 1/(σ²ge + ความแปรปรวนของค่าเฉลี่ย) ซึ่งเป็นค่าเริ่มต้นของแอป (ไม่มีใน PBTools)
 
 Pairwise ของ PBTools ใช้ `multcomp::glht` แบบ single-step สำหรับ Tukey และ Dunnett และแสดงเฉพาะคู่ที่มีนัยสำคัญ ค่าวิกฤตหาเชิงตัวเลขแบบสุ่ม จึงต้องตั้ง seed
 
@@ -111,7 +111,7 @@ RBTool มีบางอย่างที่ PBTools ไม่มี ได้
 | **Heritability (H²)** | สัดส่วนความแปรปรวนจากพันธุกรรม (>0.6 สูง, 0.3-0.6 ปานกลาง, <0.3 ต่ำ) | `lme4::VarCorr()`, `pb_harmonic()` (และทางเลือก Cullis et al. 2006) | `pb_sea()`, `pb_one_stage()`, `pb_two_stage()` |
 | **Combined ANOVA** | ANOVA รวมหลายสถานที่ และทดสอบความเท่ากันของ Error variance | `stats::lm()`, `stats::anova()`, `stats::bartlett.test()` | `pb_one_stage(..., method = "combined ANOVA")` |
 | **One-Stage MET** | โมเดลผสมรวมทุกแปลงและสถานที่ ทดสอบ G×E ด้วย LRT และทำนายค่าเฉลี่ยรายสถานที่ | `lme4::lmer()`, `emmeans::emmeans()`, `stats::predict(re.form)` | `pb_one_stage(..., method = "mixed")` |
-| **Two-Stage MET** | วิเคราะห์ทีละสถานที่ (ขั้นที่ 1) แล้วรวมค่าเฉลี่ยถ่วงน้ำหนัก 1/SE² (ขั้นที่ 2) | `lme4::lmer()`, `emmeans::emmeans()` | `pb_stage1()`, `pb_two_stage()` |
+| **Two-Stage MET** | วิเคราะห์ทีละสถานที่ (ขั้นที่ 1) แล้วรวมค่าเฉลี่ย (ขั้นที่ 2) ถ่วงน้ำหนักด้วย 1/(σ²ge + ความแปรปรวนของค่าเฉลี่ย), 1/SE² หรือไม่ถ่วง | `lme4::lmer()`, `emmeans::emmeans()` | `pb_stage1()`, `pb_two_stage()` |
 | **Finlay-Wilkinson & Eberhart-Russell** | ความชัน b₁ (การตอบสนองต่อสภาพแวดล้อม) และ s²di (เสถียรภาพ/ความแปรปรวนเบี่ยงเบน) | `metan::ge_reg()` | `pb_fw()`, `pb_er()` |
 | **Shukla's Stability Variance** | สัดส่วนความแปรปรวนจาก G×E แยกตามพันธุ์ (ค่าน้อย = เสถียรภาพสูง) | `metan::Shukla()`, `nlme::gls(..., weights = varIdent())` | `pb_shukla()` |
 | **AMMI Analysis & Biplot** | แยกมิติ G×E ด้วย SVD, Biplot AMMI1/AMMI2, ดัชนี ASV/ssiASV | `metan::performs_ammi()`, `metan::ammi_indexes()`, `metan::plot_scores()` | `pb_ammi()` |

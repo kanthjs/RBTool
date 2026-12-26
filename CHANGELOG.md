@@ -8,6 +8,7 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 First version for general use.
 
 ### Changed (2026-12-26)
+- Two-stage: new weights 1/(GxE variance + variance of the stage-1 mean), now the default of the app. The weights 1/SE² of PBTools leave out the GxE variance, so one or two precise sites could decide the ranking of the genotypes; they stay as an option, with a warning. The advice after a significant Bartlett test points to the new weights. The stage-1 table has a new column, VarMean.
 - One-stage, genotype random: the heritability was too high, because the error variance was divided by the number of environments twice, as in PBTools. It now follows the formula shown in the app, s2g / (s2g + s2ge/e + s2e/(r e)), and agrees with metan; it no longer agrees with PBTools. BLUPs, variances and tests do not change. The two-stage analysis was not affected.
 - "Reps per genotype" in the multi-environment summary is now called "Plots per genotype": it counts the plots of all environments.
 - Word report, one-stage and two-stage: the heritability formula now has the GxE variance, and the report says not to use the heritability of the two-stage analysis weighted by 1/SE².

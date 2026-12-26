@@ -394,7 +394,11 @@ met_ui <- sidebarLayout(
             radioButtons(
               "met_weight",
               "Weights of the site means",
-              c("1 / SE² (precise sites count more)" = "stderr", "None" = "none")
+              c(
+                "GxE variance + error of the mean (recommended)" = "gxe",
+                "None (every site counts the same)" = "none",
+                "1 / SE² (as PBTools)" = "stderr"
+              )
             )
           ),
           div(
@@ -407,7 +411,12 @@ met_ui <- sidebarLayout(
             p(
               class = "mb-0",
               strong("Two-stage"),
-              ": วิเคราะห์ทีละสถานที่ก่อน (BLUE และ SE) แล้วรวมค่าเฉลี่ย เร็วกว่า ใช้เมื่อมีสถานที่จำนวนมาก หรือความแม่นยำของแต่ละสถานที่ต่างกันมาก ทดสอบ G×E ไม่ได้ ถ่วงน้ำหนักด้วย 1/SE² ให้ผลใกล้ one-stage กว่า"
+              ": วิเคราะห์ทีละสถานที่ก่อน (BLUE และ SE) แล้วรวมค่าเฉลี่ย เร็วกว่า ใช้เมื่อมีสถานที่จำนวนมาก หรือความแม่นยำของแต่ละสถานที่ต่างกันมาก ทดสอบ G×E ไม่ได้"
+            ),
+            p(
+              class = "mb-0 mt-2",
+              strong("น้ำหนัก"),
+              ": แบบที่แนะนำให้สถานที่ที่แม่นยำมีน้ำหนักมากกว่า แต่ไม่มากเกินไปเมื่อ G×E สูง ส่วน 1/SE² ไม่คิด G×E สถานที่ที่แม่นยำเพียงแห่งสองแห่งจึงอาจกำหนดอันดับพันธุ์เกือบทั้งหมด ใช้เมื่อต้องการเทียบกับ PBTools"
             )
           )
         )
