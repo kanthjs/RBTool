@@ -110,7 +110,7 @@ gxe_notes <- function(r) c(
   if (r$kind == "mtsi" && length(r$dropped)) sprintf("Left out of MGIDI because their genotype BLUPs do not vary (no genetic variance across environments): %s. Choose \"Genotype means\" to use them.", paste(r$dropped, collapse = ", ")),
   if (r$kind == "mtsi" && is.null(r$mgidi)) "MGIDI needs at least two traits with genetic variance. Choose \"Genotype means\" in step 4 (Selection), or other traits.",
   if (r$kind == "shukla" && is.character(r$pbtools)) paste("The PBTools model (nlme::gls) could not be fitted to these data:", r$pbtools),
-  if (r$kind == "shukla" && is.data.frame(r$pbtools)) "PBTools estimates Shukla's model differently from metan: one residual standard deviation per genotype, by REML (nlme::gls). Its estimates are standard deviations and rank the genotypes similarly but not identically. See the Methods page.",
+  if (r$kind == "shukla" && is.data.frame(r$pbtools)) "PBTools estimates Shukla's model differently from metan: one residual standard deviation per genotype, by REML (nlme::gls). Its estimates are standard deviations and rank the genotypes similarly but not identically. Lower and Upper are the 95% confidence interval of each genotype's own SD; PBTools gives wider intervals, from the product of two. See the Methods page.",
   if (r$kind == "ammi") "The PC rows are parts of GEN:ENV. Their F value and p-value are the F_R test: is there interaction left after the PCs above? It has its own degrees of freedom (Df of F_R) and is not Mean Sq / error.")
 output$gxe_results <- renderUI({
   r <- rv$gxe; req(r)

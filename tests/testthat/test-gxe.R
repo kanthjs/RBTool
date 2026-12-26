@@ -21,9 +21,17 @@ test_that("pb_shukla_gls matches pinned values", {
   cell <- data.frame(GEN = factor(two$Genotype), ENV = factor(two$Env), Y = two$Yield_Mean)
   sg <- pb_shukla_gls(cell)
   expect_equal(sg$Estimate, pin$gxe$shukla_gls$Estimate, tolerance = 1e-5)
-  # The bounds are not compared: nlme takes them from second derivatives by finite differences, and two runs on GitHub with
-  # the same packages gave 223 and 253 for the first lower bound (222 when computed accurately). See docs/AUDIT_2026-12-26.md.
-  expect_true(all(sg$Lower < sg$Estimate & sg$Estimate < sg$Upper))
+  # bounds: against second derivatives of the REML likelihood taken numerically here. PBTools' own bounds are not used:
+  # nlme computes them with noise and PBTools multiplies two intervals (see PORTING.md)
+  X <- model.matrix(~ GEN + ENV, cell); g <- as.integer(cell$GEN)
+  nll <- function(th) { w <- exp(-th)[g]; q <- qr(X * w); sum(th[g]) + sum(log(abs(diag(qr.R(q))))) + sum(qr.resid(q, cell$Y * w)^2) / 2 }
+  H <- optimHess(log(sg$Estimate), nll, control = list(ndeps = rep(1e-3, nlevels(cell$GEN))))
+  se <- sqrt(diag(solve(H)))
+  expect_equal(sg$Lower, sg$Estimate * exp(-qnorm(0.975) * se), tolerance = 1e-3)
+  expect_equal(sg$Upper, sg$Estimate * exp(qnorm(0.975) * se), tolerance = 1e-3)
+  # the genotype that nlme takes as the reference makes no difference
+  z <- cell; z$GEN <- factor(z$GEN, rev(levels(z$GEN))); r <- pb_shukla_gls(z)
+  expect_equal(r$Upper[match(sg$Genotype, r$Genotype)], sg$Upper, tolerance = 1e-3)
 })
 
 test_that("pb_ammi matches pinned values", {
