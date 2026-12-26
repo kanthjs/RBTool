@@ -95,7 +95,7 @@ AMMI ของ PBTools มาจากโค้ดของ agricolae ใช้ 
 | Descriptive statistics | `pb_descriptive` | เหมือน (ผลต่าง 0) |
 | Pairwise Tukey/Dunnett | `pb_pairwise` (ค่า default คือ emmeans ซึ่งเร็ว ตัวเลือก exact คือ multcomp) | exact เหมือน, default ต่างกันไม่เกิน 1% |
 | One-stage, two-stage | `pb_one_stage`, `pb_two_stage` | เหมือน |
-| Finlay-Wilkinson, Eberhart-Russell, Shukla | `pb_fw`, `pb_er`, `pb_shukla` (รูปแบบ PBTools ใช้ nlme) | เหมือน |
+| Finlay-Wilkinson, Eberhart-Russell, Shukla | `pb_fw`, `pb_er`, `pb_shukla` (รูปแบบ PBTools ใช้ nlme) | ค่าประมาณเหมือน; การทดสอบ slope = 1 ใช้ความคลาดเคลื่อนรอบเส้นของแต่ละพันธุ์ (metan ใช้ pooled error) |
 | AMMI, GGE | `pb_ammi`, `pb_gge` (metan) | % และ score เหมือน, การทดสอบ PC ใช้ F_R แทน Gollob |
 | ยังไม่มี (ยอมรับให้ละไว้) | boxplot/histogram ข้อมูลดิบ, heatmap residual, geno-pheno correlation, response plot, biplot PC1–3/2–3, adaptation map, multiplicative ที่รับค่าเฉลี่ยเป็น input | – |
 

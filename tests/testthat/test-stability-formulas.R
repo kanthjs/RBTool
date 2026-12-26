@@ -17,8 +17,11 @@ test_that("Eberhart-Russell: slope, s2di and their tests", {
   expect_equal(t$Slope, unname(b))
   expect_equal(t$`Deviation variance (s2di)`, unname(dev - err$`Mean Sq` / r))
   expect_equal(t$`F (s2di = 0)`, unname(dev * r / err$`Mean Sq`), tolerance = 1e-6)
-  # metan tests b = 1 with the pooled error, not with each genotype's own deviation mean square
-  expect_equal(abs(t$`t (b1 = 1)`), unname(abs(b - 1) / sqrt(err$`Mean Sq` / r / sum(I^2))), tolerance = 1e-6)
+  # b = 1 is tested as in lm(); metan's test with the pooled error stays in its own column
+  se <- vapply(rownames(M), function(g) summary(lm(M[g, ] ~ I))$coefficients[2, 2], 0)
+  expect_equal(t$`t (b1 = 1)`, unname((b - 1) / se), tolerance = 1e-6)
+  expect_equal(t$`p (b1 = 1)`, unname(2 * pt(-abs(b - 1) / se, q - 2)), tolerance = 1e-6)
+  expect_equal(t$`p (pooled error)`, unname(2 * pt(-abs(b - 1) / sqrt(err$`Mean Sq` / r / sum(I^2)), err$Df)), tolerance = 1e-6)
 })
 
 test_that("Shukla (1972) stability variance", {
@@ -160,4 +163,56 @@ test_that("GGE: the F test of the interaction is that of the analysis of varianc
     expect_equal(x$gxe_test$p, a$`Pr(>F)`)
   }
   expect_equal(unname(x$cell[rownames(M), "E7"]), as.numeric(tapply(d$Yield[d$Env == "E7"], d$Genotype[d$Env == "E7"], mean)[rownames(M)]))
+})
+
+test_that("small values (a harvest index) give the same GGE percentages and AMMI tests as large ones", {
+  small <- rcb; small$Yield <- rcb$Yield * 1e-5
+  g <- pb_gge(small, "Yield", "Genotype", "Env", "Block")
+  expect_equal(g$explained, pb_gge(rcb, "Yield", "Genotype", "Env", "Block")$explained, tolerance = 1e-6)
+  expect_equal(sum(g$explained$`% explained`), 100, tolerance = 1e-3); expect_equal(g$model$Y$varexpl, g$explained$`% explained`)
+  a <- pb_ammi(small, "Yield", "Genotype", "Env", "Block"); b <- pb_ammi(rcb, "Yield", "Genotype", "Env", "Block")
+  expect_equal(a$anova$`F value`, b$anova$`F value`, tolerance = 1e-6); expect_equal(a$asv$`Rank: ASV`, b$asv$`Rank: ASV`)
+})
+
+test_that("missing plots: tests of AMMI and Eberhart-Russell use the real plots, and all methods the same means", {
+  set.seed(2); d <- rcb[-c(sample(which(rcb$Block == 3), 70), sample(which(rcb$Block == 2 & rcb$Env == "E4"), 5)), ]; d <- rbind(d, rcb[rcb$Env == "E4" & rcb$Block == 3, ]); d <- unique(d); stopifnot(all(table(d$Genotype, d$Env) > 0))
+  a <- pb_ammi(d, "Yield", "Genotype", "Env", "Block")$anova; ge <- a[a$Source == "GEN:ENV", ]; pc <- a[grepl("^PC", a$Source), ]
+  expect_equal(c(pc$`F value`[1], pc$`Pr(>F)`[1]), c(ge$`F value`, ge$`Pr(>F)`)); expect_equal(sum(pc$`Sum Sq`), ge$`Sum Sq`)
+  er <- anova(lm(Yield ~ Env + Env:factor(Block) + Genotype + Genotype:Env, d))["Residuals", ]
+  x <- pb_er(d, "Yield", "Genotype", "Env", "Block"); m <- tapply(d$Yield, list(d$Genotype, d$Env), mean); I <- colMeans(m) - mean(m)
+  dev <- vapply(rownames(m), function(g) deviance(lm(m[g, ] ~ I)), 0) / (q - 2); nh <- 1 / mean(1 / table(d$Genotype, d$Env)); o <- match(rownames(m), x$table$Genotype)
+  expect_equal(x$table$`Deviation variance (s2di)`[o], unname(dev - er$`Mean Sq` / nh)); expect_equal(x$table$`F (s2di = 0)`[o], unname(dev * nh / er$`Mean Sq`))
+  expect_equal(x$table$`p (s2di = 0)`[o], unname(pf(dev * nh / er$`Mean Sq`, q - 2, er$Df, lower.tail = FALSE)))
+  last <- x$anova[nrow(x$anova), ]; expect_equal(c(last$Df, last$`Mean Sq`), c(er$Df, er$`Mean Sq`))
+  s <- pb_shukla(d, "Yield", "Genotype", "Env", "Block")$table; expect_equal(s$Mean[match(rownames(m), s$Genotype)], unname(rowMeans(m)))
+})
+
+few <- rcb[rcb$Genotype %in% paste0("GEN", 1:6) & rcb$Env %in% paste0("E", 1:5), ]   # small, so that the WAASB models are fast
+test_that("blocks numbered through all environments give the same results as blocks 1 to r", {
+  d <- few; d$Block <- paste(d$Env, d$Block)
+  for (f in list(pb_er, pb_ammi, pb_stability_stats, pb_waasb)) {
+    x <- f(d, "Yield", "Genotype", "Env", "Block"); y <- f(few, "Yield", "Genotype", "Env", "Block")
+    expect_equal(x$table, y$table, tolerance = 1e-6); if (!is.null(y$anova)) expect_equal(x$anova, y$anova, tolerance = 1e-5)
+  }
+})
+
+test_that("names that metan does not accept are rewritten, with a note", {
+  d <- few; d$Env[d$Env == "E1"] <- "2024:wet"; d$Env[d$Env == "E2"] <- "GEN"; d$Genotype[d$Genotype == "GEN1"] <- "a:b"; d$Genotype[d$Genotype == "GEN2"] <- "a-b"
+  want <- pb_waasb(few, "Yield", "Genotype", "Env", "Block")$table; x <- pb_waasb(d, "Yield", "Genotype", "Env", "Block")$table
+  expect_equal(x$WAASB[x$Genotype == "a-b_1"], want$WAASB[want$Genotype == "GEN1"], tolerance = 1e-6)
+  expect_equal(x$WAASB[x$Genotype == "a-b"], want$WAASB[want$Genotype == "GEN2"], tolerance = 1e-6)
+  n <- pb_gxe_name_notes(d, "Genotype", "Env"); expect_match(n, "a:b as a-b_1", all = FALSE, fixed = TRUE); expect_match(n, "2024:wet as 2024-wet", all = FALSE, fixed = TRUE)
+  expect_null(pb_gxe_name_notes(few, "Genotype", "Env"))
+  for (f in list(pb_fw, pb_gge, pb_shukla, pb_ammi)) expect_no_error(f(d, "Yield", "Genotype", "Env", "Block"))
+})
+
+test_that("GGE scaled by the SD names an environment without differences", {
+  d <- rcb; d$Yield[d$Env == "E3"] <- 0
+  expect_error(pb_gge(d, "Yield", "Genotype", "Env", "Block", scaling = "sd"), "same mean in E3", fixed = TRUE)
+  expect_equal(sum(pb_gge(d, "Yield", "Genotype", "Env", "Block")$explained[[2]]), 100, tolerance = 1e-3)
+})
+
+test_that("a block column called Residual is not taken as the error", {
+  d <- rcb[rcb$Env == "E1", ]; x <- pb_sea(d, "Yield", "Genotype", "RCB", "Block")$summary
+  names(d)[names(d) == "Block"] <- "Residual"; expect_equal(pb_sea(d, "Yield", "Genotype", "RCB", "Residual")$summary, x)
 })

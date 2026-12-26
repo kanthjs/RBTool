@@ -8,6 +8,7 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 First version for general use.
 
 ### Changed (2026-12-26)
+- Finlay-Wilkinson and Eberhart-Russell: a slope is now tested against 1 with the deviations of the genotype from its own line (environments - 2 df). metan uses the plot error alone, and with a GxE variance as large as the error variance it called 30% of the slopes different from 1 when all were 1 (simulation), instead of 5%. Fewer slopes may now differ from 1. The slopes are unchanged; metan's p-value stays in the column "p (pooled error)".
 - Tukey and Dunnett after a mixed model: the intervals now use the error degrees of freedom (Satterthwaite; those of the ANOVA when the data are balanced) instead of the normal distribution, as PBTools. With 2 or 3 replicates the old intervals found a difference between equal genotypes in 10 to 20% of simulated trials instead of 5%. Fewer pairs may now be significant. The means and SE are unchanged; the PBTools intervals stay as an option, with a warning. The 95% confidence intervals in the plots of the means use these degrees of freedom too.
 - Likelihood ratio tests of variances (genotype, environment, GxE; also WAASB): the p-value is now half that of the chi-square test, because a variance cannot be negative; the old test was too strict. More variances may now be significant. The p-value of PBTools stays in its own column, "P (chi-square)" ("Pr(>Chisq)" for WAASB).
 - Shukla, PBTools model: Lower and Upper are now the 95% interval of each genotype's own SD, computed in closed form. The intervals of PBTools were much too wide for all genotypes but the first (GEN10: 192 to 2,515 instead of 424 to 1,137), and nlme computed them with an error that differed between computers. The estimates are unchanged.
@@ -21,6 +22,13 @@ First version for general use.
 - Word report: it now has the warnings of the screen (data check, missing values, weights 1/SE²), the Thai summary and the notes on the tables, and lists only the settings that the chosen method uses.
 
 ### Fixed (2026-12-26)
+- GGE biplot of a trait with small values (e.g. harvest index): the percentages explained were wrong and could add up to more than 100 (92% and 30% instead of 63% and 20%), because metan rounds the total to 2 decimals. AMMI had a smaller error of the same kind (sums of squares and ranks of ASV).
+- AMMI and Eberhart-Russell with missing plots: the tests of the PCs and of s2di counted the plots as if none were missing. With a quarter to half of the plots of some replicates missing, PC1 was significant in 19-37% of simulated data sets without GxE; now about 5%.
+- Stability statistics when the blocks are numbered through all sites (1 to 33 for 3 blocks at 11 sites): metan counted 33 replicates, and the ecovalence, s2di and the tests of AMMI and Eberhart-Russell were wrong (the ecovalence 11 times too large).
+- Shukla with missing plots: the means and their ranks were those of the plots; they are now the means over the environments, as in the other methods.
+- GxE methods stopped with a message of metan when a name had ":" (e.g. 2024:wet) or an environment was called GEN; such names are now written differently, with a note.
+- GGE scaled by the standard deviation: a plain message when all genotypes have the same mean in an environment.
+- Mixed models: a block column called "Residual" was taken as the error variance too, and the tables had double rows.
 - A site where every plot has the same value (e.g. a disease score of 0 everywhere) stopped the single-environment and two-stage analyses of all sites ("not a positive definite matrix"), and LSD. That site is now left out, with a note.
 - Two-stage: the tables, plots, Excel file and Word report called the trait "Mean"; they now give its name. The Thai summaries of one-stage and two-stage name the trait too.
 - Combined ANOVA with environments fixed and a genotype missing in an environment: the LSD was empty and Tukey stopped. The genotype means are now adjusted with the additive model and tested with the pooled error, and a note names the empty cells (also with environments random).

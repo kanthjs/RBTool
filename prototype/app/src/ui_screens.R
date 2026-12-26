@@ -804,7 +804,7 @@ gxe_ui <- sidebarLayout(
         ),
         p(
           strong("Eberhart-Russell:"),
-          " the same slope plus the deviation from regression (s2di) and the joint-regression ANOVA. A genotype is stable when its slope does not differ from 1 and s2di does not differ from 0 (alpha = 0.05)."
+          " the same slope plus the deviation from regression (s2di) and the joint-regression ANOVA. A genotype is stable when its slope does not differ from 1 and s2di does not differ from 0 (alpha = 0.05). In both, the slope is tested with the deviations of the genotype from its own line."
         ),
         p(
           strong("Shukla:"),
