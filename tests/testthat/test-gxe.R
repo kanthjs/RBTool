@@ -21,9 +21,8 @@ test_that("pb_shukla_gls matches pinned values", {
   cell <- data.frame(GEN = factor(two$Genotype), ENV = factor(two$Env), Y = two$Yield_Mean)
   sg <- pb_shukla_gls(cell)
   expect_equal(sg$Estimate, pin$gxe$shukla_gls$Estimate, tolerance = 1e-5)
-  # nlme takes these bounds from second derivatives by finite differences: they move by 5-10% with the system or the step
-  expect_equal(sg$Lower, pin$gxe$shukla_gls$Lower, tolerance = 0.15)
-  expect_equal(sg$Upper, pin$gxe$shukla_gls$Upper, tolerance = 0.15)
+  # The bounds are not compared: nlme takes them from second derivatives by finite differences, and two runs on GitHub with
+  # the same packages gave 223 and 253 for the first lower bound (222 when computed accurately). See docs/AUDIT_2026-12-26.md.
   expect_true(all(sg$Lower < sg$Estimate & sg$Estimate < sg$Upper))
 })
 
