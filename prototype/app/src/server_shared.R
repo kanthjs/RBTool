@@ -117,7 +117,7 @@ pw_server <- function(p, res_fn, geno_fn) {
       picker,
       if (length(x$warning)) note_box(paste(x$warning, collapse = "; ")),
       if (!is.null(x$letters)) result_card("Letter groups (Tukey)", html_table(fmt_df(pick(x$letters))),
-        p(class = "text-muted small mb-0", "Genotypes sharing a letter do not differ significantly at the chosen level (multcomp::cld). PBTools does not print letters.")),
+        p(class = "text-muted small mb-0", "Genotypes sharing a letter do not differ significantly at the chosen level (multcompView::multcompLetters), sorted by mean: \"a\" is the group with the highest mean. PBTools does not print letters.")),
       result_card(sprintf("%s comparisons, simultaneous %d%% confidence intervals", x$type, round(100 * (1 - x$alpha))),
         if (!nrow(tab)) p("No pair differs significantly.") else html_table(fmt_df(tab))))
   })

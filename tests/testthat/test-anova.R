@@ -83,3 +83,20 @@ test_that("LSD and DMRT refuse mixed models", {
   r <- pb_sea(rcb[rcb$Env == "E2", ], "Yield", "Genotype", "RCB", "Block")
   expect_error(pb_classic_compare(r$models, "Genotype", "LSD"), "Standard ANOVA")
 })
+
+test_that("Tukey letters start at the highest mean and agree with the significant pairs", {
+  mixed <- pb_sea(rcb, "Yield", "Genotype", "RCB", "Block", env = "Env", random = FALSE)
+  for (r in list(pb_sea_anova(rcb, "Yield", "Genotype", "Block", env = "Env"), mixed)) {
+    p <- pb_pairwise(r$models, "Genotype", "Tukey", all = TRUE); several <- 0
+    for (k in unique(p$letters$Model)) {
+      l <- p$letters[p$letters$Model == k, ]; d <- p$table[p$table$Model == k, ]
+      expect_false(is.unsorted(-l$Mean)); expect_match(l$Group[1], "^a")
+      g <- strsplit(l$Group, ""); first <- unique(unlist(g)); expect_equal(first, letters[seq_along(first)])
+      several <- several + (length(first) > 1)
+      i <- match(d$`Genotype i`, l$Genotype); j <- match(d$`Genotype j`, l$Genotype)
+      expect_equal(d$Difference, l$Mean[i] - l$Mean[j], tolerance = 1e-6)
+      expect_equal(mapply(function(a, b) !any(g[[a]] %in% g[[b]]), i, j), d$Significant)
+    }
+    expect_gt(several, 3)   # the data have sites with more than one group
+  }
+})

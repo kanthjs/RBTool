@@ -12,6 +12,7 @@ First version for general use.
 - Files (.csv, .txt): genotype codes are kept as typed. Before, 001 became 1, 1E2 became 100, T became TRUE, and 1.1 and 1.10 became one genotype.
 - A corrected file uploaded under the same name: the old results were not marked as out of date.
 - Compare means after a change of the Genotype picker compared the levels of the new column; it now uses the column of the last run.
+- Tukey letters: "a" is now the group with the highest mean, as for LSD and DMRT, and the table is sorted by mean and shows the means. Before, the letters followed the order of the names, so "a" could be the lowest mean. The groups themselves are the same.
 - MTSI / MGIDI: genotypes called T1, T2, ... were shown with trait names in the MGIDI contributions.
 
 ### Added (2026-12-22)
