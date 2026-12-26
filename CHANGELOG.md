@@ -8,6 +8,8 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 First version for general use.
 
 ### Changed (2026-12-26)
+- Likelihood ratio tests of variances (genotype, environment, GxE; also WAASB): the p-value is now half that of the chi-square test, because a variance cannot be negative; the old test was too strict. More variances may now be significant. The p-value of PBTools stays in its own column, "P (chi-square)" ("Pr(>Chisq)" for WAASB).
+- Annicchiarico index: z = 0.674 (75% confidence), the default of metan, instead of 1.645. Its values and ranks change.
 - Two-stage: new weights 1/(GxE variance + variance of the stage-1 mean), now the default of the app. The weights 1/SE² of PBTools leave out the GxE variance, so one or two precise sites could decide the ranking of the genotypes; they stay as an option, with a warning. The advice after a significant Bartlett test points to the new weights. The stage-1 table has a new column, VarMean.
 - One-stage, genotype random: the heritability was too high, because the error variance was divided by the number of environments twice, as in PBTools. It now follows the formula shown in the app, s2g / (s2g + s2ge/e + s2e/(r e)), and agrees with metan; it no longer agrees with PBTools. BLUPs, variances and tests do not change. The two-stage analysis was not affected.
 - "Reps per genotype" in the multi-environment summary is now called "Plots per genotype": it counts the plots of all environments.
@@ -17,6 +19,14 @@ First version for general use.
 - Word report: it now has the warnings of the screen (data check, missing values, weights 1/SE²), the Thai summary and the notes on the tables, and lists only the settings that the chosen method uses.
 
 ### Fixed (2026-12-26)
+- Combined ANOVA with environments fixed and a genotype missing in an environment: the LSD was empty and Tukey stopped. The genotype means are now adjusted with the additive model and tested with the pooled error, and a note names the empty cells (also with environments random).
+- LSD and DMRT compare plain means (agricolae). When plots are missing and these differ from the adjusted means of the analysis, a note now says so and for which genotypes.
+- WAASB when the GxE variance is estimated as 0: the genotypes were still ranked 1, 2, 3, ... for stability. WAASB is now 0 for all without ranks, WAASBY uses the mean alone, and the screen and the report say so. MTSI names the traits for which it uses the mean alone.
+- MTSI / MGIDI: when a trait has no values in an environment, that environment is left out for all traits; the note now says so, and also names genotypes and counts plots left out.
+- Thai summaries with several traits: the GxE test, the best genotype and the SED are given for each trait. Before, the GxE test of the first trait stood for all and the highest mean was sought across traits.
+- Thai readings of AMMI and GGE say "high mean" instead of "high yield" and that high values are taken as good, so that traits where low is good are not misread.
+- GxE screen, heatmap: it shows the data and variables of the run, not those chosen afterwards.
+- SVG and PDF downloads with a larger or smaller "Text and point size" had the wrong size (20 cm became 12.5 cm at 1.6).
 - LSD and DMRT stopped on the web site ("there is no package called 'AlgDesign'") after agricolae 1.3-8 came to CRAN: the site has agricolae 1.3-7, which needs AlgDesign. The export of the site now stops when a package that another one needs is missing.
 - Word report: the Method paragraph always said that means were compared with Tukey or Dunnett from multcomp. It now names the comparison that was made (Tukey, Dunnett and its control, LSD or DMRT), the alpha and the package used (emmeans by default), or says that there was none; the likelihood ratio test is mentioned only when it was made.
 - After a run that failed, the Excel download still had the mean comparisons of the run before.
@@ -31,6 +41,9 @@ First version for general use.
 - Compare means after a change of the Genotype picker compared the levels of the new column; it now uses the column of the last run.
 - Tukey letters: "a" is now the group with the highest mean, as for LSD and DMRT, and the table is sorted by mean and shows the means. Before, the letters followed the order of the names, so "a" could be the lowest mean. The groups themselves are the same.
 - MTSI / MGIDI: genotypes called T1, T2, ... were shown with trait names in the MGIDI contributions.
+
+### Added (2026-12-26)
+- GitHub runs the engine tests (`tests/testthat`) before every deploy, at the same time as the app tests; the site is not updated when one fails.
 
 ### Added (2026-12-22)
 - Data check under the variable pickers of every screen, before Run, and again above the results when it finds something: cells that are not numbers (with their row), the same genotype twice in a block, names that differ only in case or spaces, rows without a genotype / environment / block, and missing genotype x environment cells. It only reports; the data are not changed.

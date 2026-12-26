@@ -4,6 +4,8 @@
 # environment; it does not depend on the singular value partitioning. What the biplot only approximates or cannot test
 # (is there an interaction at all, which environments are alike) comes from the data: r$gxe_test and r$cell.
 
+high_is_good <- "ข้อความนี้ถือว่าค่าสูงดี ถ้าลักษณะนี้ค่าต่ำดี (เช่น อายุออกดอก คะแนนโรค) ให้อ่านทิศทางของค่าเฉลี่ยกลับกัน"
+
 lst <- function(x, n = 5) { x <- as.character(x); if (length(x) > n) paste0(paste(x[seq_len(n)], collapse = ", "), " และอีก ", length(x) - n, " รายการ") else paste(x, collapse = ", ") }
 top <- function(x, n = 3) paste(as.character(x)[seq_len(min(n, length(x)))], collapse = ", ")
 pct <- function(x) sprintf("%.1f%%", x)
@@ -20,19 +22,20 @@ ammi_reading <- function(r) {
   out <- list(
     `ภาพรวม (ANOVA ของ AMMI)` = c(
       sprintf("จากผลรวมกำลังสองของสภาพแวดล้อม พันธุ์ และปฏิสัมพันธ์ สภาพแวดล้อมอธิบายได้ %s พันธุ์ %s และปฏิสัมพันธ์ G×E %s", pct(sh[1]), pct(sh[2]), pct(sh[3])),
-      sprintf("ปฏิสัมพันธ์ G×E %s (p %s)", if (isTRUE(p_ge < 0.05)) "มีนัยสำคัญ: พันธุ์ตอบสนองต่อสถานที่ต่างกัน จึงควรพิจารณาเสถียรภาพร่วมกับผลผลิต" else "ไม่มีนัยสำคัญ: เลือกพันธุ์จากค่าเฉลี่ยรวมได้",
+      sprintf("ปฏิสัมพันธ์ G×E %s (p %s)", if (isTRUE(p_ge < 0.05)) "มีนัยสำคัญ: พันธุ์ตอบสนองต่อสถานที่ต่างกัน จึงควรพิจารณาเสถียรภาพร่วมกับค่าเฉลี่ย" else "ไม่มีนัยสำคัญ: เลือกพันธุ์จากค่าเฉลี่ยรวมได้",
               if (isTRUE(p_ge < 0.0001)) "< 0.0001" else sprintf("= %.4f", p_ge)),
       sprintf("แยกปฏิสัมพันธ์ได้ %d องค์ประกอบ มีนัยสำคัญ %d องค์ประกอบ (F_R test ที่ระดับ 0.05); PC1 และ PC2 อธิบายได้ %s และ %s ของ G×E (รวม %s)%s", nrow(pcs), r$n_sig,
               pct(pcs$`% of GxE`[1]), pct(pcs$`% of GxE`[2]), pct(pcs$`Cumulative %`[2]),
-              if (pcs$`Cumulative %`[2] < 60) " ซึ่งค่อนข้างต่ำ ภาพ AMMI2 แสดงปฏิสัมพันธ์ได้ไม่ครบ ควรอ่านร่วมกับตาราง" else "")),
+              if (pcs$`Cumulative %`[2] < 60) " ซึ่งค่อนข้างต่ำ ภาพ AMMI2 แสดงปฏิสัมพันธ์ได้ไม่ครบ ควรอ่านร่วมกับตาราง" else ""),
+      high_is_good),
     `AMMI1 (ค่าเฉลี่ย กับ PC1)` = c(
       sprintf("แกนนอนคือค่าเฉลี่ย (ค่าเฉลี่ยรวม %.2f) แกนตั้งคือ PC1: จุดที่อยู่ใกล้ PC1 = 0 มีปฏิสัมพันธ์น้อย (เสถียร) จุดที่ห่างจาก 0 มากตอบสนองต่อสถานที่เฉพาะ", gm),
-      sprintf("พันธุ์ผลผลิตสูงสุด: %s (%.2f)", g$Name[which.max(g$Mean)], max(g$Mean)),
-      if (length(good)) sprintf("พันธุ์ที่ผลผลิตสูงกว่าค่าเฉลี่ยและ PC1 ใกล้ 0 (ผลผลิตสูงและเสถียร): %s", lst(good)) else "ไม่มีพันธุ์ที่ทั้งผลผลิตสูงกว่าค่าเฉลี่ยและ PC1 ใกล้ 0",
+      sprintf("พันธุ์ที่ค่าเฉลี่ยสูงสุด: %s (%.2f)", g$Name[which.max(g$Mean)], max(g$Mean)),
+      if (length(good)) sprintf("พันธุ์ที่สูงกว่าค่าเฉลี่ยรวมและ PC1 ใกล้ 0 (ค่าเฉลี่ยสูงและเสถียร): %s", lst(good)) else "ไม่มีพันธุ์ที่ทั้งสูงกว่าค่าเฉลี่ยรวมและ PC1 ใกล้ 0",
       sprintf("พันธุ์ที่ PC1 ห่างจาก 0 มากที่สุด (ปฏิสัมพันธ์สูง): %s", top(g$Name[order(-abs(g$PC1))], 3)),
-      sprintf("สถานที่ให้ผลผลิตสูงสุด %s และต่ำสุด %s; สถานที่ที่ PC1 ห่างจาก 0 มากที่สุด (แยกความแตกต่างของพันธุ์ได้มาก/มีปฏิสัมพันธ์สูง): %s; ใกล้ 0 ที่สุด: %s",
+      sprintf("สถานที่ที่ค่าเฉลี่ยสูงสุด %s และต่ำสุด %s; สถานที่ที่ PC1 ห่างจาก 0 มากที่สุด (แยกความแตกต่างของพันธุ์ได้มาก/มีปฏิสัมพันธ์สูง): %s; ใกล้ 0 ที่สุด: %s",
               e$Name[which.max(e$Mean)], e$Name[which.min(e$Mean)], top(e$Name[order(-abs(e$PC1))], 2), e$Name[which.min(abs(e$PC1))]),
-      "พันธุ์และสถานที่ที่ PC1 มีเครื่องหมายเดียวกันมีปฏิสัมพันธ์ทางบวก (พันธุ์นั้นทำได้ดีกว่าที่คาดในสถานที่นั้น) เครื่องหมายตรงข้ามมีปฏิสัมพันธ์ทางลบ"),
+      "พันธุ์และสถานที่ที่ PC1 มีเครื่องหมายเดียวกันมีปฏิสัมพันธ์ทางบวก (พันธุ์นั้นให้ค่าสูงกว่าที่คาดในสถานที่นั้น) เครื่องหมายตรงข้ามมีปฏิสัมพันธ์ทางลบ"),
     `AMMI2 (PC1 กับ PC2)` = c(
       sprintf("พันธุ์ที่อยู่ใกล้จุดกำเนิด (0, 0) เสถียรที่สุดในทั้งสองแกน: %s; อยู่ห่างที่สุด (ปฏิสัมพันธ์สูงสุด): %s", top(g$Name[order(dist2)], 3), top(g$Name[order(-dist2)], 3)),
       sprintf("สถานที่ที่อยู่ห่างจุดกำเนิดมากที่สุด (ทำให้เกิดปฏิสัมพันธ์มากที่สุด): %s", top(e$Name[order(-edist)], 3)),
@@ -40,7 +43,7 @@ ammi_reading <- function(r) {
   if (!is.null(r$asv)) { s <- r$asv
     out$`ดัชนีเสถียรภาพ (ASV)` = c(
       sprintf("AMMI stability value (ASV) ต่ำ = เสถียร: เสถียรที่สุด %s; เสถียรน้อยที่สุด %s", top(s$Genotype[order(s$ASV)], 3), top(s$Genotype[order(-s$ASV)], 2)),
-      sprintf("ดัชนีผลผลิต-เสถียรภาพ ssiASV (ผลรวมลำดับของผลผลิตและ ASV ค่าต่ำดี): พันธุ์ที่ดีที่สุด %s", top(s$Genotype[order(s$`Yield stability index (ssiASV)`, -s$Mean)], 3)))
+      sprintf("ดัชนีรวม ssiASV (ผลรวมลำดับของค่าเฉลี่ย โดยถือว่าค่าสูงดี และลำดับของ ASV; ผลรวมต่ำดี): พันธุ์ที่ดีที่สุด %s", top(s$Genotype[order(s$`Yield stability index (ssiASV)`, -s$Mean)], 3)))
   }
   out
 }
@@ -66,6 +69,7 @@ gge_reading <- function(r) {
               if (ex[1] + ex[2] < 60) ": ต่ำกว่า 60% ภาพ biplot แสดงข้อมูลได้ไม่ครบ ควรแปลผลด้วยความระมัดระวัง" else ": ภาพ biplot แทนข้อมูลได้ดี"),
       if (ge) sprintf("ปฏิสัมพันธ์ G×E มีนัยสำคัญ (F test, %s)", p_txt(p_ge))
       else sprintf("ปฏิสัมพันธ์ G×E ไม่มีนัยสำคัญ (F test, %s): ความแตกต่างระหว่างสถานที่ในภาพอาจเป็นเพียงความคลาดเคลื่อน ควรเลือกพันธุ์จากค่าเฉลี่ยรวม", p_txt(p_ge)),
+      high_is_good, "คำว่า \"ชนะ\" หมายถึงพันธุ์ที่ค่าสูงสุดในสถานที่นั้น",
       sprintf("SVP = %s, scaling = %s; ข้อสรุปด้านล่างที่อิงผลคูณของพิกัด (ผู้ชนะ, ลำดับค่าเฉลี่ย) ไม่ขึ้นกับ SVP แต่ระยะห่างจากแกน (เสถียรภาพ) ควรอ่านจาก SVP = genotype และการประเมินสถานที่ควรอ่านจาก SVP = environment ตาม Yan & Kang (2003)", m$svp, m$scaling)),
     `3. Which-won-where (ใครชนะที่ไหน)` = c(
       sprintf("ในภาพ biplot แบ่งสถานที่ได้ %d กลุ่ม (mega-environment) ตามพันธุ์ที่ชนะ:", length(mega)),
@@ -76,7 +80,7 @@ gge_reading <- function(r) {
     `2. Mean vs. stability และ 8. Ranking genotypes` = c(
       sprintf("ลำดับค่าเฉลี่ยตามแกนสภาพแวดล้อมเฉลี่ย (AEA, หัวลูกศร): สูงสุด %s; ต่ำสุด %s", top(gn[order(-proj)], 3), top(gn[order(proj)], 2)),
       if (length(stab_above)) sprintf("ในพันธุ์ที่สูงกว่าค่าเฉลี่ย พันธุ์ที่ใกล้แกน AEA (เสถียร) คือ %s; ห่างแกนมากที่สุด (ไม่เสถียร) คือ %s", top(stab_above, 3), stab_above[length(stab_above)]),
-      sprintf("พันธุ์ที่ใกล้พันธุ์อุดมคติ (ผลผลิตสูงและเสถียร, จุดศูนย์กลางของวงกลม) ที่สุด: %s", top(gn[order(dg)], 3))),
+      sprintf("พันธุ์ที่ใกล้พันธุ์อุดมคติ (ค่าเฉลี่ยสูงและเสถียร, จุดศูนย์กลางของวงกลม) ที่สุด: %s", top(gn[order(dg)], 3))),
     `4. Discriminativeness vs. representativeness และ 6. Ranking environments` = c(
       sprintf("เวกเตอร์ยาว = แยกความแตกต่างของพันธุ์ได้ดี: ยาวที่สุด %s; สั้นที่สุด (ให้ข้อมูลน้อย) %s", top(en[order(-L)], 3), top(en[order(L)], 2)),
       sprintf("มุมแคบกับแกน AEA = เป็นตัวแทนของทุกสถานที่: ดีที่สุด %s (มุม %.0f°)", en[which.min(ang)], min(ang)),
@@ -93,20 +97,21 @@ gge_reading <- function(r) {
 reading_ui <- function(x) tagList(lapply(names(x), function(h) tagList(h6(class = "mt-2 mb-1 fw-bold", h), tags$ul(class = "mb-2", lapply(x[[h]], tags$li)))))
 reading_text <- function(x) paste(unlist(lapply(names(x), function(h) c(h, paste("-", x[[h]]), ""))), collapse = "\n")
 
+no_gxe_txt <- "ความแปรปรวนของ G×E ประมาณได้เป็น 0 ทุกพันธุ์จึงมี WAASB = 0 เท่ากัน ข้อมูลนี้จัดลำดับเสถียรภาพไม่ได้ ให้เลือกพันธุ์จากค่าเฉลี่ย"
 waasb_reading <- function(r, t, wy) {
   q <- table(factor(substr(t$Quadrant, 1, regexpr(":", t$Quadrant) - 1), c("I", "II", "III", "IV")))
   iv <- t$Genotype[startsWith(t$Quadrant, "IV")]; ii <- t$Genotype[startsWith(t$Quadrant, "II:")]
-  e <- r$estimates; get <- function(k) e$Values[e$Parameters == k]
+  e <- r$estimates; get <- function(k) e$Values[e$Parameters == k]; dir <- if (isTRUE(r$higher)) "ค่าสูงดี" else "ค่าต่ำดี"
   list(
     `ความแปรปรวนและพารามิเตอร์ทางพันธุกรรม` = c(
       sprintf("อัตราพันธุกรรมรวมทุกสถานที่ (h2) = %.2f, อัตราพันธุกรรมของค่าเฉลี่ยพันธุ์ (h2mg) = %.2f, ความแม่นยำการคัดเลือก (Accuracy) = %.2f", get("Heritability"), get("h2mg"), get("Accuracy")),
       sprintf("สัดส่วนความแปรปรวนของ G×E ต่อความแปรปรวนทั้งหมด (GEIr2) = %.2f; สหสัมพันธ์ของพันธุ์ข้ามสถานที่ (rge) = %.2f", get("GEIr2"), get("rge")),
       if (get("h2mg") < 0.5) "h2mg ต่ำ: ความแตกต่างของค่าเฉลี่ยพันธุ์ส่วนใหญ่เป็นผลของ G×E และความคลาดเคลื่อน การคัดเลือกจากค่าเฉลี่ยรวมจะได้ผลจำกัด" else "h2mg สูงพอ: ค่าเฉลี่ยพันธุ์รวมทุกสถานที่เชื่อถือได้"),
-    `สี่จตุภาค (ค่าเฉลี่ย กับ WAASB)` = c(
-      sprintf("จตุภาค IV (เสถียรและค่าเฉลี่ยดี, เหมาะแนะนำกว้าง) %d พันธุ์: %s", q[["IV"]], if (length(iv)) paste(iv, collapse = ", ") else "ไม่มี"),
+    `สี่จตุภาค (ค่าเฉลี่ย กับ WAASB)` = if (isTRUE(r$no_gxe)) no_gxe_txt else c(
+      sprintf("จตุภาค IV (เสถียรและค่าเฉลี่ยดี, %s, เหมาะแนะนำกว้าง) %d พันธุ์: %s", dir, q[["IV"]], if (length(iv)) paste(iv, collapse = ", ") else "ไม่มี"),
       sprintf("จตุภาค II (ค่าเฉลี่ยดีแต่ไม่เสถียร, เหมาะกับบางสถานที่) %d พันธุ์: %s", q[["II"]], if (length(ii)) paste(ii, collapse = ", ") else "ไม่มี"),
-      sprintf("จตุภาค III (เสถียรแต่ค่าเฉลี่ยต่ำ) %d พันธุ์ และจตุภาค I (ไม่เสถียรและค่าเฉลี่ยต่ำ) %d พันธุ์", q[["III"]], q[["I"]])),
-    `WAASBY` = c(
+      sprintf("จตุภาค III (เสถียรแต่ค่าเฉลี่ยไม่ดี) %d พันธุ์ และจตุภาค I (ไม่เสถียรและค่าเฉลี่ยไม่ดี) %d พันธุ์", q[["III"]], q[["I"]])),
+    `WAASBY` = if (isTRUE(r$no_gxe)) sprintf("ใช้ค่าเฉลี่ยอย่างเดียว (%s): อันดับหนึ่งคือ %s และที่คัดเลือกได้คือ %s", dir, t$Genotype[1], paste(t$Genotype[t$Selected == "yes"], collapse = ", ")) else c(
       sprintf("ที่น้ำหนักค่าเฉลี่ย %d%% : เสถียรภาพ %d%% พันธุ์อันดับหนึ่งคือ %s และที่คัดเลือกได้คือ %s", wy, 100 - wy, t$Genotype[1], paste(t$Genotype[t$Selected == "yes"], collapse = ", ")),
       "เลื่อนน้ำหนักในขั้น Selection เพื่อดูว่าลำดับพันธุ์เปลี่ยนอย่างไร: น้ำหนักค่าเฉลี่ยสูง (เช่น 65-80%) สำหรับพื้นที่ดี น้ำหนักเสถียรภาพสูง (เช่น 50%) สำหรับพื้นที่เสี่ยง"))
 }
@@ -119,6 +124,7 @@ mtsi_reading <- function(r) {
     `MTSI (เสถียรภาพหลายลักษณะ จาก WAASBY)` = c(
       sprintf("วิเคราะห์ปัจจัย (factor analysis) จัดลักษณะเป็นกลุ่ม: %s", paste(sprintf("%s = %s", names(fa_traits(r$mtsi_dif)), fa_traits(r$mtsi_dif)), collapse = "; ")),
       sprintf("พันธุ์ที่ถูกคัดเลือก (%d%%): %s ค่า MTSI ต่ำ = ใกล้พันธุ์อุดมคติทั้งค่าเฉลี่ยและเสถียรภาพ", r$si, paste(r$mtsi$sel_gen, collapse = ", ")),
+      if (length(r$no_gxe)) sprintf("%s ไม่มีความแปรปรวนของ G×E (ประมาณได้เป็น 0) MTSI จึงใช้ค่าเฉลี่ยอย่างเดียวสำหรับลักษณะนี้", paste(r$no_gxe, collapse = ", ")),
       { d <- as.data.frame(r$mtsi_dif); sprintf("ผลต่างการคัดเลือก (selection differential) ของค่าเฉลี่ย: %s", paste(sprintf("%s %+.1f%%", d$VAR, d$SDperc), collapse = ", ")) }))
   if (!is.null(r$mgidi)) out$`MGIDI (ระยะห่างจากพันธุ์อุดมคติ)` = c(
       sprintf("คำนวณจาก%s พันธุ์ที่ถูกคัดเลือก: %s", if (r$mgidi_on == "blup") " BLUP ของพันธุ์" else "ค่าเฉลี่ยพันธุ์", paste(r$mgidi$sel_gen, collapse = ", ")),

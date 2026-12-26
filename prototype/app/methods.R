@@ -220,7 +220,7 @@ method_topics <- list(
       strong("2. ค่าทำนายทางพันธุกรรม (BLUP - Best Linear Unbiased Prediction): "),
       tags$ul(
         tags$li(strong("ฟังก์ชันที่ใช้: "), "กำหนดพันธุ์เป็น Random effect ผ่าน ", code("lmer(y ~ (1|Block) + (1|Genotype))"), " สกัดค่า BLUP จาก intercept (", code("lme4::fixef()"), ") บวกอิทธิพลสุ่มของแต่ละพันธุ์ (", code("lme4::ranef()"), ")"),
-        tags$li(strong("การทดสอบนัยสำคัญทางพันธุกรรม: "), "ทดสอบนัยสำคัญของความแปรปรวนระหว่างพันธุ์ (σ²g) ด้วย Likelihood Ratio Test (LRT) เปรียบเทียบโมเดลที่มีและไม่มีพจน์ของพันธุ์ ด้วย ", code("stats::anova(m0, m, refit = FALSE)")),
+        tags$li(strong("การทดสอบนัยสำคัญทางพันธุกรรม: "), "ทดสอบนัยสำคัญของความแปรปรวนระหว่างพันธุ์ (σ²g) ด้วย Likelihood Ratio Test (LRT) เปรียบเทียบโมเดลที่มีและไม่มีพจน์ของพันธุ์ ด้วย ", code("stats::anova(m0, m, refit = FALSE)"), " ค่า p หาร 2 จาก chi-square 1 df เพราะความแปรปรวนติดลบไม่ได้ (Self & Liang, 1987; Stram & Lee, 1994) ส่วนค่าแบบ PBTools อยู่ในคอลัมน์ P (chi-square)"),
         tags$li(strong("การหดค่าเข้าหาค่าเฉลี่ย (Shrinkage Effect): "), "พันธุ์ที่มีข้อมูลน้อยหรือมีความผันแปรสูง ค่าจะถูกดึงเข้าหาค่าเฉลี่ยรวมส่วนกลาง ในขณะที่พันธุ์ที่มีข้อมูลซ้ำมากและแน่นอน ค่าจะใกล้เคียงค่าเฉลี่ยจริง ช่วยลดความเสี่ยงในการหลงคัดเลือกพันธุ์ที่ได้คะแนนสูงเพราะความบังเอิญ"),
         tags$li(strong("เหมาะอย่างยิ่งสำหรับการจัดอันดับเพื่อคัดเลือก (Selection): "), "BLUP สะท้อนถึงมูลค่าการผสมพันธุ์ (Breeding Value) หรือศักยภาพที่ถ่ายทอดได้ จึงเป็นค่ามาตรฐานที่ใช้จัดอันดับพันธุ์ในงานปรับปรุงพันธุ์พืช")
       )
@@ -297,7 +297,7 @@ method_topics <- list(
         tags$li(strong("ฟังก์ชันฟิตโมเดล: "), "ใช้ ", code("lme4::lmer()"), " กำหนดให้ สถานที่ (Env), บล็อกภายในสถานที่ (Rep%in%Env หรือ Block%in%Env), และปฏิสัมพันธ์พันธุ์ × สถานที่ (Geno:Env) เป็น random effects"),
         tags$li(strong("ประมาณค่าเฉลี่ยพันธุ์ (BLUE / BLUP): "), "เมื่อพันธุ์เป็น Fixed ได้ค่าเฉลี่ยรวมทุกสถานที่ (BLUE) และ SE ด้วย ", code("emmeans::emmeans()"), "; เมื่อพันธุ์เป็น Random ได้ค่า BLUP และอัตราพันธุกรรมรวมทุกสถานที่"),
         tags$li(strong("อัตราพันธุกรรม (H²): "), "H² = σ²g / (σ²g + σ²ge/e + σ²e/n) โดย e คือจำนวนสถานที่ และ n คือค่าเฉลี่ยฮาร์มอนิกของจำนวนแปลงต่อพันธุ์รวมทุกสถานที่ (เท่ากับ r × e เมื่อข้อมูลครบ) ค่านี้ต่ำกว่าของ PBTools 1.1 เพราะ PBTools หาร σ²e ด้วยจำนวนสถานที่ซ้ำสองครั้ง"),
-        tags$li(strong("การทดสอบ G×E Interaction: "), "ทดสอบนัยสำคัญของปฏิสัมพันธ์พันธุ์ × สถานที่ ด้วย Likelihood Ratio Test (LRT) ผ่าน ", code("stats::anova(m0, m, refit = FALSE)")),
+        tags$li(strong("การทดสอบ G×E Interaction: "), "ทดสอบนัยสำคัญของปฏิสัมพันธ์พันธุ์ × สถานที่ ด้วย Likelihood Ratio Test (LRT) ผ่าน ", code("stats::anova(m0, m, refit = FALSE)"), " ค่า p หาร 2 จาก chi-square 1 df เพราะความแปรปรวนติดลบไม่ได้ (Self & Liang, 1987; Stram & Lee, 1994) ส่วนค่าแบบ PBTools อยู่ในคอลัมน์ P (chi-square)"),
         tags$li(strong("ค่าเฉลี่ยพันธุ์ในแต่ละสถานที่ (G×E Means): "), "ทำนายค่าเฉลี่ยรายสถานที่โดยไม่รวมอิทธิพลของบล็อกด้วย ", code("stats::predict(m, re.form = ~ (1|Env) + (1|Geno:Env))"))
       )
     )
@@ -424,7 +424,7 @@ method_topics <- list(
     p(
       "ใช้ฟังก์ชัน ",
       code("pb_stability_stats()"),
-      " ซึ่งเรียกฟังก์ชันของ metan ทีละดัชนี เพื่อคำนวณดัชนีเสถียรภาพหลายแบบในตารางเดียว ได้แก่ ecovalence ของ Wricke (1962), ความแปรปรวนเสถียรภาพของ Shukla, วิธี Eberhart-Russell, ดัชนีความเชื่อมั่นของ Annicchiarico (1992; ใช้ z = 1.645), superiority ของ Lin & Binns (1988), ",
+      " ซึ่งเรียกฟังก์ชันของ metan ทีละดัชนี เพื่อคำนวณดัชนีเสถียรภาพหลายแบบในตารางเดียว ได้แก่ ecovalence ของ Wricke (1962), ความแปรปรวนเสถียรภาพของ Shukla, วิธี Eberhart-Russell, ดัชนีความเชื่อมั่นของ Annicchiarico (1992; ใช้ z = 0.674 หรือความเชื่อมั่น 75% ตามค่าเริ่มต้นของ metan), superiority ของ Lin & Binns (1988), ",
       "AMMI stability value (ASV; Purchase et al., 2000) และ WAASB พร้อมทั้งลำดับของแต่ละดัชนีเพื่อช่วยในการจัดอันดับพันธุ์"
     )
   ),

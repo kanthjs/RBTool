@@ -3,7 +3,7 @@ name: Deploy prototype to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["prototype/**", "engine/**", "scripts/build_app.R", "scripts/export_site.R", ".github/workflows/pages.yml"]
+    paths: ["prototype/**", "engine/**", "tests/**", "scripts/build_app.R", "scripts/export_site.R", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
       - name: Install packages
         # install.packages() only warns when a package fails, so check afterwards and stop with the names of the missing ones
         run: |
-          Rscript -e 'pk <- c("shiny", "bslib", "shinylive", "lme4", "emmeans", "multcomp", "multcompView", "nlme", "metan", "agricolae", "AlgDesign", "ggplot2", "svglite", "ragg", "readxl", "writexl", "jsonlite", "htmltools")
+          Rscript -e 'pk <- c("shiny", "bslib", "shinylive", "lme4", "emmeans", "multcomp", "multcompView", "nlme", "metan", "agricolae", "AlgDesign", "ggplot2", "svglite", "ragg", "readxl", "writexl", "jsonlite", "htmltools", "testthat")
             install.packages(pk)
             miss <- pk[!vapply(pk, requireNamespace, NA, quietly = TRUE)]
             if (length(miss)) stop("packages not installed: ", paste(miss, collapse = ", "))'
@@ -34,8 +34,19 @@ jobs:
         run: Rscript scripts/build_app.R
         env:
           PBTOOL_APP_VERSION: 0.9.${{ github.run_number }}
-      - name: Test the app (deploy stops if a test fails)
-        run: Rscript prototype/tests/test_server.R
+      - name: Test the engine and the app (deploy stops if a test fails)
+        # the parts do not depend on each other and run at the same time; the log of each is printed when all are done
+        run: |
+          Rscript -e 'testthat::test_dir("tests/testthat", reporter = "summary", stop_on_failure = TRUE)' > engine.log 2>&1 & pids="$! engine"
+          for p in screens gxe plots data; do Rscript prototype/tests/test_server.R $p > $p.log 2>&1 & pids="$pids $! $p"; done
+          bad=""
+          set -- $pids
+          while [ $# -gt 0 ]; do
+            if wait $1; then r=ok; else r=FAILED; bad="$bad $2"; fi
+            echo "::group::$2: $r"; cat $2.log; echo "::endgroup::"
+            shift 2
+          done
+          if [ -n "$bad" ]; then echo "::error::tests failed:$bad"; exit 1; fi
       - name: Export Shinylive site
         run: Rscript scripts/export_site.R _site
       - uses: actions/upload-pages-artifact@v3

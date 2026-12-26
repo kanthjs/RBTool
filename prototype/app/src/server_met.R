@@ -45,11 +45,12 @@ met_thai <- function(r) {
   paste0(sprintf("วิเคราะห์ข้อมูลหลายสถานที่แบบ%s (%d %s, %d %s) โดยให้ %s เป็น %s",
                  if (r$method == "one-stage") "ขั้นตอนเดียว (one-stage)" else "สองขั้นตอน (two-stage)", i$Environments[1], e, i$Genotypes[1], g, g,
                  if (isTRUE(r$random)) "random effect" else "fixed effect"),
-         if (NROW(ge)) sprintf(" ปฏิสัมพันธ์ระหว่าง %s กับ %s %s (likelihood ratio test, p %s)", g, e, if (ge$P[1] < 0.05) "มีนัยสำคัญทางสถิติ" else "ไม่มีนัยสำคัญทางสถิติ",
-                               if (ge$P[1] < 0.0001) "< 0.0001" else paste("=", formatC(ge$P[1], format = "f", digits = 4))) else "",
+         if (NROW(ge)) sprintf(" ปฏิสัมพันธ์ระหว่าง %s กับ %s (likelihood ratio test) %s", g, e,
+                               per_trait(ge$Trait, sprintf("%s (p %s)", ifelse(ge$P < 0.05, "มีนัยสำคัญทางสถิติ", "ไม่มีนัยสำคัญทางสถิติ"),
+                                                           ifelse(ge$P < 0.0001, "< 0.0001", paste("=", formatC(ge$P, format = "f", digits = 4)))))) else "",
          if (isTRUE(r$random) && identical(i$Weight[1], "1/SE^2")) " ไม่รายงานอัตราพันธุกรรม เพราะการถ่วงน้ำหนัก 1/SE² ทำให้ค่านี้ขึ้นกับหน่วยของข้อมูล" else
-         if (isTRUE(r$random)) sprintf(" ค่าอัตราพันธุกรรมรวมทุกสถานที่ = %s", paste(sprintf("%.2f", i$Heritability), collapse = ", ")) else
-           { best <- r$geno[which.max(r$geno$Mean), ]; sprintf(" %s ที่มีค่าเฉลี่ยรวมสูงสุดคือ %s (%s)", g, best$Genotype, fmt_n(best$Mean)) })
+         if (isTRUE(r$random)) sprintf(" ค่าอัตราพันธุกรรมรวมทุกสถานที่ = %s", per_trait(i$Trait, sprintf("%.2f", i$Heritability))) else
+           { best <- top_rows(r$geno); sprintf(" %s ที่มีค่าเฉลี่ยรวมสูงสุดคือ %s", g, per_trait(best$Trait, sprintf("%s (%s)", best$Genotype, vapply(best$Mean, fmt_n, "")))) })
 }
 # warnings on the weights 1/SE^2, for the screen and the Word report
 met_weight_warnings <- function(r) if (identical(r$info$Weight[1], "1/SE^2")) c(
@@ -79,7 +80,7 @@ output$met_results <- renderUI({
     result_card("Environment means", html_table(fmt_df(r$env))),
     if (!is.null(r$varcomp)) result_card("Variance components", html_table(fmt_df(r$varcomp))),
     if (!is.null(r$lrt)) result_card("Likelihood ratio tests", html_table(fmt_df(r$lrt)),
-      p(class = "text-muted small mb-0", "Each term is tested by dropping it from the model: REML fits for random terms; ML refit for the fixed genotype term.")),
+      p(class = "text-muted small mb-0", "Each term is tested by dropping it from the model: REML fits for random terms; ML refit for the fixed genotype term. P of the random terms: a variance cannot be below 0, so the p-value is half that of the chi-square test with 1 df (Self & Liang 1987; Stram & Lee 1994). P (chi-square) is the value of PBTools.")),
     if (!is.null(gewide)) result_card(sprintf("Genotype x environment means (%s)", r$genoenv$Trait[1]), html_table(fmt_df(gewide)), copy = "cp_met_ge",
       p(class = "text-muted small mb-0", if (!is.null(r$anova)) "Arithmetic means of each genotype in each environment." else "Model predictions without the block terms, as PBTools.")),
     if (!is.null(r$stage1)) result_card("Stage-1 table (input of stage 2)", html_table(fmt_df(r$stage1))),

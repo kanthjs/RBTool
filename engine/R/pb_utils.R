@@ -35,6 +35,10 @@ pb_need_error_df <- function(d, geno, block, where = NULL, labels = c(geno, bloc
 
 # Environments without a single value of a trait are left out of its analysis (a trait is often not measured at every
 # site); this note names them. Returns character() when every environment has values.
+# summary.lm() warns when df.residual was set by hand (pb_combined_anova with empty cells); that is intended here
+pb_quiet_df <- function(expr) withCallingHandlers(expr, warning = function(w)
+  if (grepl("residual degrees of freedom in object", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning"))
+
 pb_empty_env_notes <- function(data, trait, env) {
   e <- pb_factor(data[[env]]); has <- tapply(!is.na(pb_num(data[[trait]])), e, any)
   gone <- names(has)[!has]
@@ -203,12 +207,18 @@ pb_varcomp <- function(m) {
 }
 
 # Likelihood ratio test of two nested lme4 fits. refit = FALSE compares the REML fits, as PBTools does for a random
-# term; refit = TRUE refits with ML (fixed genotype term).
+# term; refit = TRUE refits with ML (fixed genotype term). P is the p-value to use; `P (chi-square)` is the one of
+# anova() and PBTools, the same for a fixed term.
 pb_lrt <- function(m_without, m_with, refit = FALSE, label = NULL) {
   a <- suppressMessages(stats::anova(m_without, m_with, refit = refit))
   data.frame(Test = label %||% NA_character_, Model = c("without", "with"), AIC = a$AIC, BIC = a$BIC, logLik = a$logLik,
-             Chisq = c(NA, a$Chisq[2]), Df = c(NA, a$Df[2]), P = c(NA, a$`Pr(>Chisq)`[2]), stringsAsFactors = FALSE)
+             Chisq = c(NA, a$Chisq[2]), Df = c(NA, a$Df[2]), P = c(NA, if (refit) a$`Pr(>Chisq)`[2] else pb_boundary_p(a$Chisq[2], a$`Pr(>Chisq)`[2])),
+             `P (chi-square)` = c(NA, a$`Pr(>Chisq)`[2]), check.names = FALSE, stringsAsFactors = FALSE)
 }
+# p-value of the test of one variance against 0. A variance cannot be negative, so the null value lies on the boundary
+# and the statistic follows an equal mixture of 0 and chi-square with 1 df (Self & Liang 1987; Stram & Lee 1994): half
+# the chi-square p-value, and 1 when the statistic is 0.
+pb_boundary_p <- function(chisq, p) ifelse(chisq > 1e-8, p / 2, 1)
 
 pb_fit <- function(formula, data, REML = TRUE, weights = NULL) {
   f <- stats::as.formula(formula)

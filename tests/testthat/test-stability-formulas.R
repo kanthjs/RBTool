@@ -139,6 +139,12 @@ test_that("the stability table has the values and ranks of metan::ge_stats", {
   levels(d$GEN) <- sprintf("G%02d", seq_len(nlevels(d$GEN)))   # both sort orders of metan are the same
   m <- as.data.frame(suppressWarnings(suppressMessages(metan::ge_stats(d, ENV, GEN, REP, Y, verbose = FALSE)))$Y)
   s <- pb_stability_stats(d, "Y", "GEN", "ENV", "REP")
+  # ge_stats has prob = 0.05 for Annicchiarico; the engine has metan::Annicchiarico's own default, z = 0.674
+  w <- as.data.frame(suppressMessages(metan::Annicchiarico(d, ENV, GEN, REP, Y, verbose = FALSE))$Y$general)
+  m$Wi_g <- w$Wi[match(as.character(m$GEN), as.character(w$GEN))]; m$Wi_g_R <- rank(-m$Wi_g)
+  P <- 100 * sweep(M, 2, colMeans(M), "/"); wi <- rowMeans(P) - stats::qnorm(0.75) * apply(P, 1, sd)
+  a <- pb_stability_stats(rcb, "Yield", "Genotype", "Env", "Block")$table
+  expect_equal(a$`Annicchiarico Wi (%)`, unname(wi[a$Genotype]))
   col <- c("Y", "CV", "Ecoval", "Shukla", "bij", "Sij", "R2", "Wi_g", "Pi_a", "ASV", "WAASB")
   rk <- c("Y_R", "Ecoval_R", "Shukla_R", "Wi_g_R", "Pi_a_R", "ASV_R")
   o <- match(s$table$Genotype, as.character(m$GEN))
