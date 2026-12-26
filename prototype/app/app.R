@@ -13,6 +13,7 @@ if (FALSE) {
   nlme::gls
   metan::ge_reg
   agricolae::duncan.test
+  AlgDesign::optFederov # needed by agricolae 1.3-7, the version for the browser, but no longer by 1.3-8 from CRAN
   readxl::read_excel
   writexl::write_xlsx
   ggplot2::ggplot
