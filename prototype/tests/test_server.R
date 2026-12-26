@@ -48,6 +48,9 @@ testServer(app, {
   check(grepl("Dunnett comparisons", html(output$sea_pw_out)), "Dunnett against GEN1")
   check(!is.null(output$sea_plot) && !is.null(output$sea_diag), "single env: plot and residual checks render")
   html_doc <- doc_text(output$dl_sea_doc)
+  check(grepl("Dunnett's test against GEN1 at alpha = 0.05", html_doc, fixed = TRUE) || grepl("Dunnett&#39;s test against GEN1 at alpha = 0.05", html_doc, fixed = TRUE), "Word report: Dunnett, its control and alpha")
+  check(grepl("emmeans [0-9.]+ .approximate Dunnett", html_doc) && !grepl("multcomp", html_doc) && !grepl("likelihood ratio", html_doc), "Word report: names the package used, and no test that was not made")
+  check(grepl("สรุปผล (Summary)", html_doc, fixed = TRUE) && !grepl("ใช้แท็บ", html_doc), "Word report: Thai summary")
   check(grepl("Single-environment analysis", html_doc) && grepl("lme4", html_doc) && grepl("GEN1", html_doc), "single env: Word report")
   check(file.exists(output$dl_sea_xlsx), "single env: Excel file")
   session$setInputs(sea_random = "random")
@@ -87,7 +90,9 @@ testServer(app, {
   check(grepl("ระวังการจัดอันดับพันธุ์", html(output$met_results)), "two-stage weighted 1/SE^2: warning about the ranking")
   check(is.null(rv$met_err) && grepl("1/SE", html(output$met_results)), paste("two-stage random, weighted 1/SE^2", rv$met_err))
   check(grepl("ไม่ควรใช้ค่าอัตราพันธุกรรม", html(output$met_results)) && grepl("ไม่รายงานอัตราพันธุกรรม", html(output$met_results)), "two-stage weighted random: warning about H2")
-  check(grepl("Multi-environment analysis", doc_text(output$dl_met_doc)), "multi-environment: Word report")
+  w <- doc_text(output$dl_met_doc); check(grepl("Multi-environment analysis", w), "multi-environment: Word report")
+  check(grepl("Warnings", w) && grepl("ระวังการจัดอันดับพันธุ์", w) && grepl("ไม่ควรใช้ค่าอัตราพันธุกรรม", w), "Word report: the warnings on the weights 1/SE^2")
+  check(!grepl("Tukey|No multiple comparison", w) && !grepl("env_random", w), "Word report: nothing on comparisons of BLUPs or on the ANOVA settings")
 
 
   go("go_sea_pw", sea_pw_type = "DMRT"); check(grepl("Standard ANOVA", html(output$sea_pw_out)), "DMRT with a mixed model: clear message")
@@ -104,6 +109,12 @@ testServer(app, {
   go("go_sea_pw", sea_pw_type = "DMRT"); check(grepl("Duncan", html(output$sea_pw_out)) && nrow(sea_pw()$letters) == 32, "standard ANOVA: DMRT letters")
   go("go_sea_pw", sea_pw_type = "LSD"); check(grepl("Fisher", html(output$sea_pw_out)), "standard ANOVA: LSD letters")
   check(grepl("agricolae", doc_text(output$dl_sea_doc)), "DMRT / LSD: agricolae cited in the report")
+  go("go_sea_pw", sea_pw_type = "DMRT", sea_pw_alpha = "0.01"); w <- doc_text(output$dl_sea_doc)
+  check(grepl("Duncan[^.]*multiple range test at alpha = 0.01", w) && !grepl("Tukey|Dunnett", w), "Word report: DMRT and its alpha, not Tukey or Dunnett")
+  set1 <- settings_table(rv$sea_set, "x")$Setting; check("method" %in% set1 && !"random" %in% set1, "Word report: no settings of the method that was not used")
+  go("go_sea"); check(is.null(sea_pw()) && grepl("No multiple comparison of the means was made", doc_text(output$dl_sea_doc)), "Word report: says when no means were compared")
+  go("go_sea_pw", sea_pw_type = "LSD", sea_pw_alpha = "0.05"); go("go_sea", sea_block = ""); check(is.null(rv$sea) && is.null(sea_pw()), "a run that fails clears the comparisons of the run before")
+  go("go_sea", sea_block = "Blk")
   session$setInputs(sea_pw_type = "Tukey")
   check(grepl("standard analysis of variance", doc_text(output$dl_sea_doc)), "standard ANOVA: Word report")
   session$setInputs(sea_method = "mixed")
@@ -181,6 +192,7 @@ testServer(app, {
   for (v in c("rank", "quad", "pc")) { session$setInputs(waasb_view = v); check(!is.null(output$gxe_plot$src), paste("WAASB plot", v)) }
   session$setInputs(gxe_si = 15, gxe_mt_wy = 50, gxe_mgidi_on = "blup", mt_view = "mgidi")
   go("go_gxe", gxe_kind = "mtsi", gxe_trait = c("KW", "ED", "CD", "NKR", "PH"), gxe_lower = "PH", gxe_geno = "GEN", gxe_env = "ENV", gxe_rep = "REP")
+  st <- settings_table(rv$gxe_set, "x"); check(all(c("si", "mt_wy", "mgidi_on", "lower") %in% st$Setting) && !any(c("svp", "scaling", "pbtools") %in% st$Setting), "Word report: settings of MTSI only")
   check(is.null(rv$gxe_err) && length(rv$gxe$mtsi$sel_gen) >= 1 && !is.null(rv$gxe$mgidi), paste("MTSI and MGIDI:", rv$gxe_err))
   for (v in c("mgidi", "mgidi_contri", "mtsi", "mtsi_contri")) { session$setInputs(mt_view = v); check(!is.null(output$gxe_plot$src), paste("multi-trait plot", v)) }
   check(grepl("MGIDI", doc_text(output$dl_gxe_doc)), "multi-trait: Word report")

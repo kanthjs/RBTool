@@ -105,12 +105,12 @@ RBTool มีบางอย่างที่ PBTools ไม่มี ได้
 
 | วิธีการวิเคราะห์ (Method) | วัตถุประสงค์และการแปลผล | ฟังก์ชันแพ็กเกจ R (CRAN) | ฟังก์ชันใน RBTool Engine |
 |---|---|---|---|
-| **Standard ANOVA (RCBD)** | F-test, CV (%), LSD, ค่าเฉลี่ยดิบ สำหรับข้อมูลสมบูรณ์ | `stats::lm()`, `stats::anova()`, `emmeans::emmeans()`, `agricolae::LSD.test()`, `agricolae::duncan.test()` | `pb_sea(..., method = "anova")` |
-| **BLUE (Adjusted Means)** | ขจัดอิทธิพลของบล็อก/สภาพแวดล้อม เปรียบเทียบพันธุ์อย่างเป็นธรรมแม้ข้อมูลไม่สมดุล | `lme4::lmer()`, `emmeans::emmeans(..., lmer.df = "asymptotic")`, `stats::vcov()` (SED) | `pb_sea(..., method = "mixed", random = FALSE)` |
-| **BLUP (Genotype Random)** | ค่าทำนายศักยภาพพันธุกรรม มี Shrinkage effect เหมาะสำหรับคัดเลือกพันธุ์ | `lme4::lmer()`, `lme4::ranef()`, `lme4::fixef()`, `stats::anova(refit = FALSE)` (LRT) | `pb_sea(..., method = "mixed", random = TRUE)` |
-| **Heritability (H²)** | สัดส่วนความแปรปรวนจากพันธุกรรม (>0.6 สูง, 0.3-0.6 ปานกลาง, <0.3 ต่ำ) | `lme4::VarCorr()`, `pb_harmonic()` (และทางเลือก Cullis et al. 2006) | `pb_sea()`, `pb_one_stage()`, `pb_two_stage()` |
-| **Combined ANOVA** | ANOVA รวมหลายสถานที่ และทดสอบความเท่ากันของ Error variance | `stats::lm()`, `stats::anova()`, `stats::bartlett.test()` | `pb_one_stage(..., method = "combined ANOVA")` |
-| **One-Stage MET** | โมเดลผสมรวมทุกแปลงและสถานที่ ทดสอบ G×E ด้วย LRT และทำนายค่าเฉลี่ยรายสถานที่ | `lme4::lmer()`, `emmeans::emmeans()`, `stats::predict(re.form)` | `pb_one_stage(..., method = "mixed")` |
+| **Standard ANOVA (RCBD)** | F-test, CV (%), LSD, ค่าเฉลี่ยดิบ สำหรับข้อมูลสมบูรณ์ | `stats::lm()`, `stats::anova()`, `emmeans::emmeans()`, `agricolae::LSD.test()`, `agricolae::duncan.test()` | `pb_sea_anova()` |
+| **BLUE (Adjusted Means)** | ขจัดอิทธิพลของบล็อก/สภาพแวดล้อม เปรียบเทียบพันธุ์อย่างเป็นธรรมแม้ข้อมูลไม่สมดุล | `lme4::lmer()`, `emmeans::emmeans(..., lmer.df = "asymptotic")`, `stats::vcov()` (SED) | `pb_sea(..., random = FALSE)` |
+| **BLUP (Genotype Random)** | ค่าทำนายศักยภาพพันธุกรรม มี Shrinkage effect เหมาะสำหรับคัดเลือกพันธุ์ | `lme4::lmer()`, `lme4::ranef()`, `lme4::fixef()`, `stats::anova(refit = FALSE)` (LRT) | `pb_sea(..., random = TRUE)` |
+| **Heritability (H²)** | สัดส่วนความแปรปรวนจากพันธุกรรม (>0.6 สูง, 0.3-0.6 ปานกลาง, <0.3 ต่ำ) | `lme4::VarCorr()`, `pb_harmonic()` (ยังไม่มีแบบ Cullis et al. 2006) | `pb_sea()`, `pb_one_stage()`, `pb_two_stage()` |
+| **Combined ANOVA** | ANOVA รวมหลายสถานที่ และทดสอบความเท่ากันของ Error variance | `stats::lm()`, `stats::anova()`, `stats::bartlett.test()` | `pb_combined_anova()` |
+| **One-Stage MET** | โมเดลผสมรวมทุกแปลงและสถานที่ ทดสอบ G×E ด้วย LRT และทำนายค่าเฉลี่ยรายสถานที่ | `lme4::lmer()`, `emmeans::emmeans()`, `stats::predict(re.form)` | `pb_one_stage()` |
 | **Two-Stage MET** | วิเคราะห์ทีละสถานที่ (ขั้นที่ 1) แล้วรวมค่าเฉลี่ย (ขั้นที่ 2) ถ่วงน้ำหนักด้วย 1/(σ²ge + ความแปรปรวนของค่าเฉลี่ย), 1/SE² หรือไม่ถ่วง | `lme4::lmer()`, `emmeans::emmeans()` | `pb_stage1()`, `pb_two_stage()` |
 | **Finlay-Wilkinson & Eberhart-Russell** | ความชัน b₁ (การตอบสนองต่อสภาพแวดล้อม) และ s²di (เสถียรภาพ/ความแปรปรวนเบี่ยงเบน) | `metan::ge_reg()` | `pb_fw()`, `pb_er()` |
 | **Shukla's Stability Variance** | สัดส่วนความแปรปรวนจาก G×E แยกตามพันธุ์ (ค่าน้อย = เสถียรภาพสูง) | `metan::Shukla()`, `nlme::gls(..., weights = varIdent())` | `pb_shukla()` |
@@ -137,7 +137,7 @@ RBTool มีบางอย่างที่ PBTools ไม่มี ได้
 ## 7. เริ่มทำงานบนเครื่องใหม่
 
 1. `git clone https://github.com/kanthjs/RBTool.git`
-2. ติดตั้ง R 4.5 แล้วติดตั้งแพ็กเกจ: `install.packages(c("shiny", "bslib", "lme4", "emmeans", "multcomp", "multcompView", "nlme", "metan", "readxl", "writexl", "ggplot2", "doBy", "shinylive"))` bslib ต้องเป็นรุ่นที่มี `navbar_options`
+2. ติดตั้ง R 4.5 แล้วติดตั้งแพ็กเกจ: `install.packages(c("shiny", "bslib", "lme4", "emmeans", "multcomp", "multcompView", "nlme", "metan", "agricolae", "readxl", "writexl", "ggplot2", "doBy", "shinylive"))` bslib ต้องเป็นรุ่นที่มี `navbar_options`
 3. ติดตั้งไม้บรรทัด: `install.packages("reference/pbtools-port", repos = NULL, type = "source")`
 4. ตรวจ: `Rscript scripts/compare_engine.R`, `Rscript scripts/build_app.R`, `Rscript prototype/tests/test_server.R`
 5. รันแอป: `Rscript -e 'shiny::runApp("prototype/app")'`

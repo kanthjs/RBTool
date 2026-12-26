@@ -82,6 +82,14 @@ references:
     doi: 10.32614/CRAN.package.multcompView
     url: "https://CRAN.R-project.org/package=multcompView"
   - type: software
+    title: "agricolae: Statistical Procedures for Agricultural Research"
+    authors:
+      - family-names: Mendiburu
+        name-particle: de
+        given-names: Felipe
+    doi: 10.32614/CRAN.package.agricolae
+    url: "https://CRAN.R-project.org/package=agricolae"
+  - type: software
     title: "nlme: Linear and Nonlinear Mixed Effects Models"
     authors:
       - family-names: Pinheiro

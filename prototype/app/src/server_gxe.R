@@ -97,6 +97,13 @@ gxe_thai <- function(r) {
   gge = { e <- r$explained; sprintf("GGE biplot: PC1 และ PC2 อธิบายความผันแปรของพันธุ์และปฏิสัมพันธ์ได้ %.1f%% และ %.1f%% (รวม %.1f%%)", e[1, 2], e[2, 2], e[1, 2] + e[2, 2]) })
   gxe_words(x)
 }
+# notes on what was left out and how to read the tables, for the screen and the Word report
+gxe_notes <- function(r) c(
+  if (r$kind == "mtsi" && length(r$dropped)) sprintf("Left out of MGIDI because their genotype BLUPs do not vary (no genetic variance across environments): %s. Choose \"Genotype means\" to use them.", paste(r$dropped, collapse = ", ")),
+  if (r$kind == "mtsi" && is.null(r$mgidi)) "MGIDI needs at least two traits with genetic variance. Choose \"Genotype means\" in step 4 (Selection), or other traits.",
+  if (r$kind == "shukla" && is.character(r$pbtools)) paste("The PBTools model (nlme::gls) could not be fitted to these data:", r$pbtools),
+  if (r$kind == "shukla" && is.data.frame(r$pbtools)) "PBTools estimates Shukla's model differently from metan: one residual standard deviation per genotype, by REML (nlme::gls). Its estimates are standard deviations and rank the genotypes similarly but not identically. See the Methods page.",
+  if (r$kind == "ammi") "The PC rows are parts of GEN:ENV. Their F value and p-value are the F_R test: is there interaction left after the PCs above? It has its own degrees of freedom (Df of F_R) and is not Mean Sq / error.")
 output$gxe_results <- renderUI({
   r <- rv$gxe; req(r)
   # WAASB: the parts that follow the live sliders (wy_live, si_live) are outputs of their own, so moving a slider
@@ -107,14 +114,10 @@ output$gxe_results <- renderUI({
     if (length(rv$gxe_check$problems)) check_box(rv$gxe_check),
     missing_box(r$missing),
     result_card("สรุปผล (ภาษาไทย)", live("gxe_waasb_th", p(lang = "th", gxe_thai(r))), copy = "cp_gxe_th", copy_label = "คัดลอก"),
-    if (r$kind == "mtsi" && length(r$dropped)) note_box(sprintf("Left out of MGIDI because their genotype BLUPs do not vary (no genetic variance across environments): %s. Choose \"Genotype means\" to use them.", paste(r$dropped, collapse = ", "))),
-    if (r$kind == "mtsi" && is.null(r$mgidi)) note_box("MGIDI needs at least two traits with genetic variance. Choose \"Genotype means\" in step 4 (Selection), or other traits."),
+    lapply(gxe_notes(r), note_box),
     if (r$kind %in% c("ammi", "gge", "waasb", "mtsi")) result_card(paste("การแปลผล", c(ammi = "AMMI", gge = "GGE biplot", waasb = "WAASB / WAASBY", mtsi = "MTSI / MGIDI")[[r$kind]]),
       div(lang = "th", live("gxe_waasb_read", reading_ui(gxe_reading(r))), p(class = "text-muted small mb-0", "ดูกราฟแต่ละแบบได้ในแท็บ Plot", if (r$kind == "gge") " หมายเลขหัวข้อตรงกับมุมมองของ GGE biplot")),
       copy = "cp_gxe_read", copy_label = "คัดลอก"),
-    if (r$kind == "shukla" && is.character(r$pbtools)) note_box("The PBTools model (nlme::gls) could not be fitted to these data: ", r$pbtools),
-    if (r$kind == "shukla" && is.data.frame(r$pbtools)) note_box("PBTools estimates Shukla's model differently from metan: one residual standard deviation per genotype, by REML (nlme::gls). Its estimates are standard deviations and rank the genotypes similarly but not identically. See the Methods page."),
-    if (r$kind == "ammi") note_box("The PC rows are parts of GEN:ENV. Their F value and p-value are the F_R test: is there interaction left after the PCs above? It has its own degrees of freedom (Df of F_R) and is not Mean Sq / error."),
     lapply(names(tb), function(n) result_card(n, if (n == "WAASB and WAASBY") live("gxe_waasby", NULL) else html_table(fmt_df(tb[[n]])))))
 })
 waasb_res <- reactive({ r <- rv$gxe; req(r, r$kind == "waasb"); r })
@@ -215,6 +218,7 @@ output$dl_gxe_xlsx <- downloadHandler("pbtools_gxe.xlsx", function(file) write_x
 output$dl_gxe_doc <- downloadHandler("pbtools_gxe_report.doc", function(file) {
   r <- rv$gxe; req(r)
   make_report(file, paste("GxE analysis:", gxe_label[[r$kind]]), rv$gxe_name, rv$gxe_set, method_text(r$kind, r), gxe_tables(),
+              summary = gxe_thai(r), warnings = run_warnings("gxe"),
               plot = tryCatch(with_font("gxe", gxe_plot_obj()), error = function(e) NULL),
-              notes = if (r$kind %in% c("ammi", "gge", "waasb", "mtsi")) unlist(gxe_reading(r), use.names = FALSE), pkgs = c("metan", if (r$kind == "shukla") "nlme"))
+              notes = c(gxe_notes(r), if (r$kind %in% c("ammi", "gge", "waasb", "mtsi")) unlist(gxe_reading(r), use.names = FALSE)), pkgs = c("metan", if (r$kind == "shukla") "nlme"))
 })

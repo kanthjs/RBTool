@@ -44,29 +44,55 @@ pkg_ref <- function(p) tryCatch(gsub("[*_]", "", gsub("[[:space:]]+", " ", paste
                                 error = function(e) sprintf("%s: R package version %s.", p, pkg_ver(p)))
 pbtools_ref <- "International Rice Research Institute (IRRI). PBTools: Plant Breeding Tools, version 1.1."
 
+# the settings that the run did not use: the controls of the other methods, which keep their values while hidden
+unused_settings <- function(set) {
+  mixed <- identical(set$met_method, "mixed"); k <- set$gxe_kind
+  c(if (identical(set$sea_method, "anova")) "sea_random",
+    if (mixed) "met_env_random" else c("met_random", "met_stage"), if (!mixed || !identical(set$met_stage, "two")) "met_weight",
+    if (!identical(k, "gge")) c("gge_scaling", "gge_svp"), if (!identical(k, "shukla")) "shukla_pbtools",
+    if (!identical(k, "waasb")) "gxe_waasb_higher", if (!identical(k, "mtsi")) c("gxe_lower", "gxe_si", "gxe_mt_wy", "gxe_mgidi_on"))
+}
 # the settings of a run as a two-column table: input ids without the screen prefix, examples and empty values dropped
 settings_table <- function(set, data_name) {
-  set <- set[!vapply(set, function(v) is.null(v) || !length(v) || identical(v, "") || identical(v, FALSE), NA)]
-  set <- set[!grepl("_src$|_example$|^file$", names(set))]
-  v <- vapply(set, function(x) paste(as.character(x), collapse = ", "), "")
+  set <- set[!vapply(set, function(v) is.null(v) || !length(v) || identical(v, ""), NA)]
+  set <- set[!grepl("_src$|_example$|^file$", names(set)) & !names(set) %in% unused_settings(set)]
+  v <- vapply(set, function(x) if (is.logical(x)) (if (isTRUE(x)) "yes" else "no") else paste(as.character(x), collapse = ", "), "")
   k <- sub("^[a-z]+_", "", names(set))
   data.frame(Setting = c("Data", k), Value = c(data_name, unname(v)), check.names = FALSE)
 }
 
-make_report <- function(file, title, data_name, settings, method, tables, plot = NULL, notes = NULL, pkgs = "lme4", diag = NULL) {
+# summary: the Thai summary of the screen; warnings: what the screen warns about above and between the results
+make_report <- function(file, title, data_name, settings, method, tables, plot = NULL, notes = NULL, pkgs = "lme4", diag = NULL, summary = NULL, warnings = NULL) {
   pngs <- list()
   if (!is.null(plot)) { f <- shiny::plotPNG(function() print(plot), tempfile(fileext = ".png"), width = 1050, height = 750, res = 150); pngs[["Plot"]] <- f }
   if (is.function(diag)) { f <- shiny::plotPNG(function() try(diag(), silent = TRUE), tempfile(fileext = ".png"), width = 1000, height = 800, res = 130); pngs[["Residual checks"]] <- f }
   blocks <- list(
     w_p(sprintf("%s %s, %s. Data: %s", app_name, version_label(), format(Sys.time(), "%Y-%m-%d %H:%M"), data_name), "small"),
+    if (length(warnings)) c(w_h2("ข้อควรระวัง (Warnings)"), w_ul(warnings)),
     w_h2("Settings"), word_table(settings_table(settings, data_name)),
     w_h2("Method"), w_p(method),
-    if (length(notes)) w_ul(notes),
+    if (length(summary)) c(w_h2("สรุปผล (Summary)"), w_p(summary)),
+    if (length(notes)) c(w_h2("หมายเหตุและการแปลผล (Notes and interpretation)"), w_ul(notes)),
     unlist(lapply(names(tables), function(n) if (!is.null(tables[[n]]) && nrow(tables[[n]])) c(w_h2(n), word_table(tables[[n]])))))
   word_doc(file, title, blocks, pngs, tail = list(w_h2("References"), w_ul(c(pbtools_ref, vapply(unique(pkgs), pkg_ref, "")))))
 }
 
-# one paragraph on how the analysis was done, for the report and the Methods page
+# the comparison of means that was made (x: result of pb_pairwise or pb_classic_compare, NULL when there is none)
+compare_text <- function(x, random = FALSE) {
+  if (isTRUE(random)) return("")
+  if (is.null(x)) return(" No multiple comparison of the means was made.")
+  if (isTRUE(x$classic)) return(sprintf(" Means were compared with %s at alpha = %s, with agricolae %s.",
+    if (x$type == "DMRT") "Duncan's multiple range test" else "Fisher's LSD, without adjustment for the number of comparisons,", x$alpha, pkg_ver("agricolae")))
+  sprintf(" Means were compared with %s at alpha = %s (simultaneous %g%% confidence intervals), with %s%s.",
+          if (x$type == "Tukey") "Tukey's test of all pairs" else paste("Dunnett's test against", paste(x$control, collapse = " and against ")), x$alpha, 100 * (1 - x$alpha),
+          if (identical(x$method, "multcomp")) sprintf("the exact single-step method of multcomp %s", pkg_ver("multcomp")) else
+            sprintf("emmeans %s (%s)", pkg_ver("emmeans"), if (x$type == "Tukey") "Tukey-Kramer" else "approximate Dunnett critical values"),
+          if (!is.null(x$letters)) sprintf("; letter groups with multcompView %s", pkg_ver("multcompView")) else "")
+}
+compare_pkgs <- function(x) if (is.null(x)) NULL else if (isTRUE(x$classic)) "agricolae" else
+  c(if (identical(x$method, "multcomp")) "multcomp", if (!is.null(x$letters)) "multcompView")
+
+# one paragraph on how the analysis was done, for the report
 method_text <- function(kind, r = NULL) {
   rv <- sprintf("R %s.%s", R.version$major, R.version$minor)
   g <- if (isTRUE(r$random)) "genotype as a random effect (BLUPs; heritability H2 = s2g / (s2g + s2e / r) as in PBTools, r the harmonic mean of the replicates per genotype)" else
@@ -77,9 +103,10 @@ method_text <- function(kind, r = NULL) {
     sprintf("genotype as a random effect (BLUPs; heritability H2 = s2g / (s2g + s2ge / e + s2e / (r e)), e environments and r replicates per environment%s)",
             if (identical(r$method, "one-stage")) "; r e is the harmonic mean of the plots per genotype" else paste0(", s2e the pooled stage-1 error variance and ", if (identical(r$info$Weight[1], "none")) "s2ge the residual variance of stage 2 minus s2e, not below 0" else "s2ge the genotype x environment variance used in the weights"))
   switch(kind,
-    sea = if (identical(r$method, "anova")) sprintf("Each trait in each environment was analysed with the standard analysis of variance of a randomized complete block design, y = block + genotype + error with blocks and genotypes fixed (stats::lm and stats::anova, %s, sequential sums of squares with blocks first). Genotype means and SE from emmeans %s; CV = sqrt(error mean square) / grand mean x 100; LSD (5%%) = t(0.975, error df) x average SED. Means were compared with simultaneous confidence intervals (Tukey or Dunnett).", rv, pkg_ver("emmeans"))
-      else sprintf("Each trait in each environment was analysed with a linear mixed model fitted by REML with lme4 %s (%s), with the design terms of IRRI PBTools 1.1 for the %s design and %s. The genotype variance was tested with a likelihood ratio test of the REML fits with and without the genotype term. Means were compared with simultaneous confidence intervals (Tukey or Dunnett) from multcomp %s.",
-                  pkg_ver("lme4"), rv, pb_designs[[r$design %||% "RCB"]], g, pkg_ver("multcomp")),
+    sea = if (identical(r$method, "anova")) sprintf("Each trait in each environment was analysed with the standard analysis of variance of a randomized complete block design, y = block + genotype + error with blocks and genotypes fixed (stats::lm and stats::anova, %s, sequential sums of squares with blocks first). Genotype means and SE from emmeans %s; CV = sqrt(error mean square) / grand mean x 100; LSD (5%%) = t(0.975, error df) x average SED.", rv, pkg_ver("emmeans"))
+      else sprintf("Each trait in each environment was analysed with a linear mixed model fitted by REML with lme4 %s (%s), with the design terms of IRRI PBTools 1.1 for the %s design and %s.%s",
+                  pkg_ver("lme4"), rv, pb_designs[[r$design %||% "RCB"]], g,
+                  if (isTRUE(r$random)) " The genotype variance was tested with a likelihood ratio test of the REML fits with and without the genotype term." else ""),
     met = if (identical(r$method, "combined ANOVA")) sprintf("Combined analysis of variance across environments (Gomez & Gomez 1984), RCBD in each environment: y = environment + replicate within environment + genotype + genotype x environment + error, fitted with stats::lm (%s, sequential sums of squares). %s Homogeneity of the error variances of the environments was checked with Bartlett's test (stats::bartlett.test). Genotype means and SE from emmeans %s with the error term of the genotype F test; CV = sqrt(pooled error MS) / grand mean x 100; LSD (5%%) = t x average SED.",
             rv, if (isTRUE(r$env_random)) "Environments were taken as random: environment was tested against replicates within environment and genotype against the genotype x environment interaction." else "Environments were taken as fixed: every term was tested against the pooled error.", pkg_ver("emmeans"))
       else if (identical(r$method, "one-stage")) sprintf("All plots of all environments were analysed in one linear mixed model (one-stage) with lme4 %s (%s): environment, blocks within environment and genotype x environment random, as in IRRI PBTools 1.1, and %s. Each random term was tested with a likelihood ratio test.", pkg_ver("lme4"), rv, gm)

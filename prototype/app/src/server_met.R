@@ -51,6 +51,10 @@ met_thai <- function(r) {
          if (isTRUE(r$random)) sprintf(" ค่าอัตราพันธุกรรมรวมทุกสถานที่ = %s", paste(sprintf("%.2f", i$Heritability), collapse = ", ")) else
            { best <- r$geno[which.max(r$geno$Mean), ]; sprintf(" %s ที่มีค่าเฉลี่ยรวมสูงสุดคือ %s (%s)", g, best$Genotype, fmt_n(best$Mean)) })
 }
+# warnings on the weights 1/SE^2, for the screen and the Word report
+met_weight_warnings <- function(r) if (identical(r$info$Weight[1], "1/SE^2")) c(
+  "ระวังการจัดอันดับพันธุ์: น้ำหนัก 1/SE² ไม่คิดความแปรปรวนของ G×E สถานที่ที่แม่นยำเพียงแห่งสองแห่งจึงอาจกำหนดอันดับเกือบทั้งหมด ใช้เพื่อเทียบกับ PBTools ถ้าใช้คัดเลือกพันธุ์ ให้เลือกน้ำหนักแบบ GxE variance + error of the mean",
+  if (isTRUE(r$random)) "ไม่ควรใช้ค่าอัตราพันธุกรรม (H²) ของการวิเคราะห์นี้: two-stage แบบถ่วงน้ำหนัก 1/SE² กำหนดความแปรปรวนของ G×E เป็น 1 ตามที่ PBTools ทำ ค่า H² จึงขึ้นกับหน่วยของข้อมูล (เช่น kg/ha ให้ H² เกือบ 1) ถ้าต้องการ H² ใช้ one-stage หรือ two-stage ที่ใช้น้ำหนักแบบอื่น")
 output$met_results <- renderUI({
   r <- rv$met; req(r)
   gewide <- if (!is.null(r$genoenv)) { w <- stats::reshape(r$genoenv[r$genoenv$Trait == r$genoenv$Trait[1], c("Genotype", "Environment", "Mean")], idvar = "Genotype", timevar = "Environment", direction = "wide"); names(w) <- sub("^Mean[.]", "", names(w)); w }
@@ -58,13 +62,7 @@ output$met_results <- renderUI({
     if (length(rv$met_check$problems)) check_box(rv$met_check),
     missing_box(r$missing),
     if (identical(r$info$Weight[1], "1/SE^2")) note_box("With weights 1/SE², the variance components and SE follow lme4 1.x; PBTools 1.1 (old lme4) printed them on another scale. The means agree. See the Methods page."),
-    if (identical(r$info$Weight[1], "1/SE^2")) div(class = "alert alert-warning small", lang = "th", icon("triangle-exclamation"),
-      strong(" ระวังการจัดอันดับพันธุ์: "),
-      "น้ำหนัก 1/SE² ไม่คิดความแปรปรวนของ G×E สถานที่ที่แม่นยำเพียงแห่งสองแห่งจึงอาจกำหนดอันดับเกือบทั้งหมด ใช้เพื่อเทียบกับ PBTools ถ้าใช้คัดเลือกพันธุ์ ให้เลือกน้ำหนักแบบ GxE variance + error of the mean"),
-    if (identical(r$info$Weight[1], "1/SE^2") && isTRUE(r$random)) div(class = "alert alert-warning small", lang = "th", icon("triangle-exclamation"),
-      strong(" ไม่ควรใช้ค่าอัตราพันธุกรรม (H²) ของการวิเคราะห์นี้: "),
-      "two-stage แบบถ่วงน้ำหนัก 1/SE² กำหนดความแปรปรวนของ G×E เป็น 1 ตามที่ PBTools ทำ ค่า H² จึงขึ้นกับหน่วยของข้อมูล (เช่น kg/ha ให้ H² เกือบ 1) ",
-      "ถ้าต้องการ H² ใช้ one-stage หรือ two-stage ที่ใช้น้ำหนักแบบอื่น"),
+    lapply(met_weight_warnings(r), function(w) div(class = "alert alert-warning small", lang = "th", icon("triangle-exclamation"), " ", w)),
     result_card("สรุปผล (ภาษาไทย)", p(lang = "th", met_thai(r)), copy = "cp_met_th", copy_label = "คัดลอก"),
     result_card("Descriptive statistics", html_table(fmt_df(r$descriptive)), copy = "cp_met_desc",
       p(class = "text-muted small mb-0", if (r$method %in% c("one-stage", "combined ANOVA")) "Plot data of all environments together, as PBTools (DescriptiveStatistics)."
@@ -129,14 +127,15 @@ live_server("met", met_plot_obj)
 met_diag_fn <- diag_server("met", reactive(rv$met))
 output$met_data <- renderUI(data_preview_ui(met_dat()$d))
 
-met_tables <- function() { r <- rv$met; x <- met_pw()
+met_tables <- function() { r <- rv$met; req(r); x <- met_pw()
   Filter(Negate(is.null), list(`Descriptive statistics` = r$descriptive, Summary = r$info, ANOVA = r$anova, `Bartlett test` = r$bartlett, `Error MS by site` = r$errors, `Genotype means` = r$geno, `Environment means` = r$env, `Variance components` = r$varcomp,
                                LRT = r$lrt, `GxE means` = r$genoenv, `Stage-1 table` = r$stage1, `Pairwise comparisons` = x$table, `Letter groups` = x$letters, `Comparison statistics` = x$stats)) }
 output$dl_met_xlsx <- downloadHandler("pbtools_multi_environment.xlsx", function(file) write_xlsx_tables(met_tables(), file))
 output$dl_met_doc <- downloadHandler("pbtools_multi_environment_report.doc", function(file) {
   r <- rv$met; req(r)
-  make_report(file, paste("Multi-environment analysis,", r$method), rv$met_name, rv$met_set, method_text("met", r), met_tables(),
-              plot = tryCatch(with_font("met", met_plot_obj()), error = function(e) NULL), diag = met_diag_fn, pkgs = c(if (!identical(r$method, "combined ANOVA")) "lme4", "emmeans", if (!is.null(met_pw())) (if (isTRUE(met_pw()$classic)) "agricolae" else "multcomp")))
+  make_report(file, paste("Multi-environment analysis,", r$method), rv$met_name, rv$met_set, paste0(method_text("met", r), compare_text(met_pw(), r$random)), met_tables(),
+              summary = met_thai(r), warnings = c(unname(met_weight_warnings(r)), run_warnings("met", met_pw())),
+              plot = tryCatch(with_font("met", met_plot_obj()), error = function(e) NULL), diag = met_diag_fn, pkgs = c(if (!identical(r$method, "combined ANOVA")) "lme4", if (!isTRUE(r$random) || !identical(r$method, "one-stage")) "emmeans", compare_pkgs(met_pw())))
 })
 
 # Thai summary of the combined ANOVA, one paragraph per trait

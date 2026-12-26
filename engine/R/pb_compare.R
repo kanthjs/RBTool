@@ -43,7 +43,7 @@ pb_pairwise <- function(models, geno, type = c("Tukey", "Dunnett"), alpha = 0.05
   }
   tab <- pb_bind(rows)
   if (!all && !is.null(tab)) tab <- tab[tab$Significant, setdiff(names(tab), "Significant"), drop = FALSE]
-  list(table = tab, letters = pb_bind(letters), warning = warn, type = type, alpha = alpha, method = method,
+  list(table = tab, letters = pb_bind(letters), warning = warn, type = type, alpha = alpha, method = method, control = if (type == "Dunnett") control,
        none = setdiff(names(models), unique(tab$Model)))
 }
 
