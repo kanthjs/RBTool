@@ -17,6 +17,7 @@ First version for general use.
 - Word report: it now has the warnings of the screen (data check, missing values, weights 1/SE²), the Thai summary and the notes on the tables, and lists only the settings that the chosen method uses.
 
 ### Fixed (2026-12-26)
+- LSD and DMRT stopped on the web site ("there is no package called 'AlgDesign'") after agricolae 1.3-8 came to CRAN: the site has agricolae 1.3-7, which needs AlgDesign. The export of the site now stops when a package that another one needs is missing.
 - Word report: the Method paragraph always said that means were compared with Tukey or Dunnett from multcomp. It now names the comparison that was made (Tukey, Dunnett and its control, LSD or DMRT), the alpha and the package used (emmeans by default), or says that there was none; the likelihood ratio test is mentioned only when it was made.
 - After a run that failed, the Excel download still had the mean comparisons of the run before.
 - Methods page, guide and CITATION.cff: removed an F test of Shukla's variance, ggsave() and `method =` arguments that do not exist, said that the Cullis heritability is not computed, and added agricolae.
