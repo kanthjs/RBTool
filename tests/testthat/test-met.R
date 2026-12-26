@@ -14,23 +14,25 @@ met_cases <- list(
   list("One-stage row-column (app example), random", rcx, "Y", "Geno", "Env", "RowCol", "Row", "Col", "Rep", TRUE)
 )
 
+# The pinned values come from Windows. lme4 stops its search at slightly different points on other systems (Linux on
+# GitHub: means differ by up to 1e-5 and variances by up to 5e-4 of their size), so the tolerances are 1e-4 and 1e-3.
 for (i in seq_along(met_cases)) {
   local({
     x <- met_cases[[i]]
     ref <- pin$one_stage[[i]]
     test_that(paste("pb_one_stage matches pinned values:", x[[1]]), {
       e <- pb_one_stage(x[[2]], x[[3]], x[[4]], x[[5]], x[[6]], x[[7]], x[[8]], x[[9]], random = x[[10]])
-      expect_equal(e$geno$Mean, ref$geno$Mean, tolerance = 1e-6)
-      if (!x[[10]]) expect_equal(e$geno$SE, ref$geno$SE, tolerance = 1e-6)
-      expect_equal(e$varcomp$Variance, ref$varcomp$Variance, tolerance = 1e-5)
-      expect_equal(e$lrt$Chisq, ref$lrt$Chisq, tolerance = 1e-5)
-      expect_equal(e$genoenv$Mean, ref$genoenv$Mean, tolerance = 1e-6)
+      expect_equal(e$geno$Mean, ref$geno$Mean, tolerance = 1e-4)
+      if (!x[[10]]) expect_equal(e$geno$SE, ref$geno$SE, tolerance = 1e-4)
+      expect_equal(e$varcomp$Variance, ref$varcomp$Variance, tolerance = 1e-3)
+      expect_equal(e$lrt$Chisq, ref$lrt$Chisq, tolerance = 1e-3)
+      expect_equal(e$genoenv$Mean, ref$genoenv$Mean, tolerance = 1e-4)
       if (x[[10]]) {   # the pinned values follow PBTools, which divides the error by the number of environments twice
         h <- vapply(x[[3]], function(tr) { v <- e$varcomp[e$varcomp$Trait == tr, ]; v <- setNames(v$Variance, v$Group); i <- e$info[e$info$Trait == tr, ]
           g <- v[[x[[4]]]]; ge <- v[[paste0(x[[4]], ":", x[[5]])]] / i$Environments
           c(g / (g + ge + v[["Residual"]] / i$`Plots per genotype`), g / (g + ge + v[["Residual"]] / (i$`Plots per genotype` * i$Environments))) }, c(0, 0))
         expect_equal(e$info$Heritability, unname(h[1, ]), tolerance = 1e-10)
-        expect_equal(unname(h[2, ]), ref$info$Heritability, tolerance = 1e-6)
+        expect_equal(unname(h[2, ]), ref$info$Heritability, tolerance = 1e-3)
       }
     })
   })

@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ["prototype/**", "engine/**", "tests/**", "scripts/build_app.R", "scripts/export_site.R", ".github/workflows/pages.yml"]
+  # a pull request runs the tests only; the site is exported and deployed from main
+  pull_request:
+    paths: ["prototype/**", "engine/**", "tests/**", "scripts/build_app.R", "scripts/export_site.R", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +15,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -37,7 +40,7 @@ jobs:
       - name: Test the engine and the app (deploy stops if a test fails)
         # the parts do not depend on each other and run at the same time; the log of each is printed when all are done
         run: |
-          Rscript -e 'testthat::test_dir("tests/testthat", reporter = "summary", stop_on_failure = TRUE)' > engine.log 2>&1 & pids="$! engine"
+          Rscript -e 'testthat::test_dir("tests/testthat", reporter = testthat::SummaryReporter$new(max_reports = 200), stop_on_failure = TRUE)' > engine.log 2>&1 & pids="$! engine"
           for p in screens gxe plots data; do Rscript prototype/tests/test_server.R $p > $p.log 2>&1 & pids="$pids $! $p"; done
           bad=""
           set -- $pids
@@ -48,13 +51,16 @@ jobs:
           done
           if [ -n "$bad" ]; then echo "::error::tests failed:$bad"; exit 1; fi
       - name: Export Shinylive site
+        if: github.event_name != 'pull_request'
         run: Rscript scripts/export_site.R _site
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: _site
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
