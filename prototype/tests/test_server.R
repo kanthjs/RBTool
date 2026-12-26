@@ -177,6 +177,10 @@ testServer(app, {
   check(all(abs(dims[2:1] - round(c(8.5, 6.5) / 2.54 * 300)) <= 1), "plot download: journal 1 column at 300 dpi")
   session$setInputs(gxe_fmt = "svg"); check(file.size(output$dl_gxe_plot) > 1000, "plot download: SVG")
   session$setInputs(gxe_dim = "custom", gxe_w = 12, gxe_h = 12, gxe_scale = 1.3, gxe_fmt = "pdf"); check(file.size(output$dl_gxe_plot) > 1000, "plot download: custom size PDF")
+  boxes <- function(f) { b <- rawToChar(Filter(function(x) x > 0 && x < 128, readBin(f, "raw", file.size(f)))); m <- regmatches(b, gregexpr("MediaBox \\[0(\\.00)? 0(\\.00)? [0-9.]+", b))[[1]]; as.numeric(sub(".* ", "", m)) }
+  check(abs(tail(boxes(output$dl_gxe_plot), 1) - 12 / 2.54 * 72) < 0.5, "plot download: PDF keeps its 12 cm at a larger text size")
+  session$setInputs(gxe_fmt = "svg"); sv <- paste(readLines(output$dl_gxe_plot, warn = FALSE), collapse = " ")
+  check(abs(as.numeric(sub(".*?<svg[^>]*? width='([0-9.]+)pt'.*", "\\1", sv, perl = TRUE)) - 12 / 2.54 * 72) < 0.5, "plot download: SVG keeps its 12 cm at a larger text size")
   check(grepl("12.0 × 12.0", html(output$gxe_live_badge)), "Live View badge shows the custom size")
   # WAASB / WAASBY and multi-trait selection on the maize example (metan data_ge2)
   session$setInputs(gxe_src = "ex", gxe_example = "maize", wy_live = 50, si_live = 15, waasb_view = "rank", gxe_waasb_higher = TRUE)
@@ -304,6 +308,33 @@ testServer(app, {
   go("go_sea"); check(grepl("ควรตรวจข้อมูลก่อน", html(output$sea_results)), "data check: warnings repeated above the results")
   session$setInputs(gxe_src = "up", gxe_kind = "fw", gxe_file = up(tx[-(2:4)]), gxe_trait = "ผลผลิต", gxe_geno = "พันธุ์", gxe_env = "สถานที่", gxe_rep = "ซ้ำ")
   check(grepl("IR-1 ที่ ขอนแก่น", html(output$gxe_check)), "data check: the missing genotype x environment cell is named")
+  # ---- several traits: one text per trait ----
+  s2 <- read.csv("examples/maize_ge2.csv"); s2$Big <- s2$KW * 100
+  csv <- function(d) { f <- tempfile(fileext = ".csv"); write.csv(d, f, row.names = FALSE, na = ""); data.frame(name = "t.csv", datapath = f) }
+  session$setInputs(met_src = "up", met_file = csv(s2))
+  go("go_met", met_method = "mixed", met_stage = "one", met_trait = c("PH", "Big"), met_geno = "GEN", met_env = "ENV", met_block = "REP", met_design = "RCB", met_random = "fixed")
+  check(is.null(rv$met_err) && grepl("PH: H[0-9]+ \\(.*; Big: H[0-9]+ \\(", met_thai(rv$met)) && grepl("PH: (ไม่)?มีนัยสำคัญทางสถิติ \\(p .*; Big: ", met_thai(rv$met)),
+        paste("several traits: GxE test and best genotype of each trait", rv$met_err))
+  session$setInputs(sea_file = csv(s2)); go("go_sea", sea_method = "mixed", sea_trait = c("PH", "Big"), sea_geno = "GEN", sea_env = "ENV", sea_block = "REP", sea_design = "RCB", sea_random = "fixed")
+  check(is.null(rv$sea_err) && grepl("สูงสุดคือ PH: H[0-9]+ \\(.*; Big: H[0-9]+ .* SED เฉลี่ย PH: [0-9.,]+; Big: ", sea_thai(rv$sea)), paste("several traits: single-environment summary", rv$sea_err))
+  # ---- heatmap of the run, not of the current pickers ----
+  session$setInputs(gxe_file = csv(s2), reg_view = "heat"); go("go_gxe", gxe_kind = "fw", gxe_trait = "PH", gxe_geno = "GEN", gxe_env = "ENV", gxe_rep = "REP")
+  h1 <- gxe_plot_obj()$data$Mean; session$setInputs(gxe_trait = "KW", gxe_geno = "ENV", gxe_env = "GEN")
+  check(identical(h1, gxe_plot_obj()$data$Mean) && abs(mean(h1) - mean(s2$PH)) < 0.01, "heatmap: stays with the analysed variables")
+  # ---- no GxE variance ----
+  z <- expand.grid(R = 1:3, G = paste0("G", 1:8), E = paste0("E", 1:5)); set.seed(3); gv <- rnorm(8, 0, 4); set.seed(4)
+  z$Y <- 50 + gv[as.integer(z$G)] + rnorm(120, 0, 3); z$Z <- 10 + rnorm(8)[as.integer(z$G)] + rnorm(120)
+  session$setInputs(gxe_file = csv(z), waasb_view = "rank", wy_live = 50, si_live = 15, gxe_waasb_higher = TRUE)
+  go("go_gxe", gxe_kind = "waasb", gxe_trait = "Y", gxe_geno = "G", gxe_env = "E", gxe_rep = "R")
+  check(is.null(rv$gxe_err) && !anyNA(waasby_table()$WAASBY) && waasby_table()$Genotype[1] == "G8" && !is.null(output$gxe_plot$src), "no GxE: WAASBY ranks by the mean")
+  check(grepl("cannot be ranked", html(output$gxe_results)) && grepl("เป็น 0", html(output$gxe_waasb_th)) && grepl("เป็น 0", html(output$gxe_waasb_read)) && !grepl("จตุภาค IV", html(output$gxe_waasb_read)), "no GxE: said in the notes and the Thai texts")
+  session$setInputs(waasb_view = "quad"); e <- tryCatch({ gxe_plot_obj(); "" }, error = conditionMessage); check(grepl("no stability to plot", e), "no GxE: plain message instead of a stability plot")
+  session$setInputs(waasb_view = "blup"); check(!is.null(output$gxe_plot$src), "no GxE: BLUP plot")
+  for (k in c("stats", "mtsi", "ammi")) { go("go_gxe", gxe_kind = k, gxe_trait = if (k == "mtsi") c("Y", "Z") else "Y"); check(is.null(rv$gxe_err) && nzchar(html(output$gxe_results)), paste("no GxE:", k, rv$gxe_err)) }
+  check(grepl("ถ้าลักษณะนี้ค่าต่ำดี", html(output$gxe_results)), "AMMI reading: says that high values are taken as good")
+  # ---- a trait missing in one environment ----
+  s2$PH[s2$ENV == "A1"] <- NA; session$setInputs(gxe_file = csv(s2)); go("go_gxe", gxe_kind = "mtsi", gxe_trait = c("KW", "PH"), gxe_lower = "PH", gxe_geno = "GEN", gxe_env = "ENV", gxe_rep = "REP")
+  check(is.null(rv$gxe_err) && grepl("A1 is left out for all traits", html(output$gxe_results)), paste("MTSI: the environment left out is named", rv$gxe_err))
   g <- guess_roles(data.frame(Block = 1, Genotype = 1, Yield = 1)); check(g$env == "" && g$block == "Block", "column guess: Block is not taken for a location")
   }
 })

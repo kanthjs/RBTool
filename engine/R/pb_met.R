@@ -167,7 +167,7 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
   skipped <- pb_skipped_envs(data, traits, env)
   q <- function(x) sprintf("`%s`", x)
   out <- list(info = list(), anova = list(), errors = list(), geno = list(), env = list(), genoenv = list(), diag = list(), models = list(), formulas = list())
-  bart <- list()
+  bart <- list(); holes <- character()
   for (tr in traits) {
     d <- data; d[[tr]] <- pb_num(d[[tr]]); n_read <- nrow(d)
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
@@ -203,11 +203,20 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
     bart[[tr]] <- data.frame(Trait = tr, `Bartlett K-squared` = unname(bt$statistic), Df = unname(bt$parameter), `P` = bt$p.value,
                              `Largest / smallest error MS` = max(er$`Error mean square`) / min(er$`Error mean square`), check.names = FALSE)
     # model for the genotype means and comparisons, with the error term of the genotype F test
+    empty <- table(d[[geno]], d[[env]]) == 0
     if (env_random) {
       cm <- stats::aggregate(d[[tr]], list(d[[geno]], d[[env]]), mean); names(cm) <- c(geno, env, tr)
       mc <- stats::lm(stats::as.formula(sprintf("%s ~ %s + %s", q(tr), q(env), q(geno))), data = cm)
+    } else if (any(empty)) {
+      # No genotype mean over all environments can be estimated from the full model when a cell is empty. The means then
+      # come from the additive model (Env + Rep(Env) + Genotype), with the residuals of the full model, so that the error
+      # term is still the pooled error.
+      ds <- d; add <- stats::lm(stats::as.formula(sprintf("%s ~ %s + %s:%s + %s", q(tr), q(env), q(env), q(block), q(geno))), data = d)
+      ds[[tr]] <- stats::fitted(add) + stats::resid(m)
+      mc <- stats::lm(stats::formula(add), data = ds); mc$df.residual <- m$df.residual
     } else mc <- m
-    emm <- suppressMessages(emmeans::emmeans(mc, geno))
+    if (any(empty)) holes <- c(holes, pb_empty_cell_note(tr, empty))
+    emm <- pb_quiet_df(suppressMessages(emmeans::emmeans(mc, geno)))
     gm <- as.data.frame(emm); gm <- data.frame(Genotype = as.character(gm[[geno]]), Mean = gm$emmean, SE = gm$SE)
     V <- stats::vcov(emm); vv <- diag(V); sed <- sqrt(outer(vv, vv, "+") - 2 * V)[upper.tri(V)]
     mse <- a$`Mean Sq`[iErr]; gmean <- mean(d[[tr]])
@@ -230,6 +239,11 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
   res$bartlett <- pb_bind(bart)
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$random <- FALSE; res$env_random <- env_random
   res$method <- "combined ANOVA"; res$descriptive <- pb_descriptive(data, traits)
-  res$missing <- c(skipped, pb_missing_notes(res$info))
+  res$missing <- c(skipped, holes, pb_missing_notes(res$info))
   res
+}
+pb_empty_cell_note <- function(trait, empty) {
+  ij <- which(empty, arr.ind = TRUE); x <- paste(rownames(empty)[ij[, 1]], "in", colnames(empty)[ij[, 2]])
+  sprintf("%s has no values for %s%s. The genotype means are adjusted for the missing environments as if there were no genotype x environment interaction there; compare these genotypes with care.",
+          trait, paste(utils::head(x, 5), collapse = ", "), if (length(x) > 5) sprintf(" and %d more", length(x) - 5) else "")
 }

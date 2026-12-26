@@ -27,10 +27,15 @@ pb_pairwise <- function(models, geno, type = c("Tukey", "Dunnett"), alpha = 0.05
     for (cn in ctl) {
       d <- if (method == "emmeans") pb_pairs_emmeans(m, geno, type, alpha, cn, lv) else pb_pairs_multcomp(m, geno, type, alpha, cn, lv)
       d <- cbind(Model = nm, d)
+      if (anyNA(d$Lower)) {
+        bad <- lv[vapply(lv, function(g) all(is.na(d$Lower[d$`Genotype i` == g | d$`Genotype j` == g])), NA)]
+        stop(sprintf("%s: the mean of %s cannot be estimated, because it is missing in some environments or blocks. Remove it from the data and run again.",
+                     nm, if (length(bad)) paste(bad, collapse = ", ") else "some genotypes"), call. = FALSE)
+      }
       d$Significant <- d$Lower > 0 | d$Upper < 0
       rows[[length(rows) + 1]] <- d
       if (type == "Tukey") {
-        e <- as.data.frame(suppressMessages(emmeans::emmeans(m, geno, lmer.df = "asymptotic")))
+        e <- as.data.frame(pb_quiet_df(suppressMessages(emmeans::emmeans(m, geno, lmer.df = "asymptotic"))))
         mn <- e$emmean[match(lv, as.character(e[[geno]]))]; o <- order(-mn)
         # multcompLetters gives the letters in the order of the rows: highest mean first, so that it has "a"
         sig <- matrix(FALSE, length(lv), length(lv), dimnames = list(seq_along(lv), seq_along(lv)))
@@ -49,7 +54,7 @@ pb_pairwise <- function(models, geno, type = c("Tukey", "Dunnett"), alpha = 0.05
 
 # both helpers return Genotype i, Genotype j, Difference (i - j), Lower, Upper; Dunnett: j is the control
 pb_pairs_emmeans <- function(m, geno, type, alpha, control, lv) {
-  emm <- suppressMessages(emmeans::emmeans(m, geno, lmer.df = "asymptotic"))
+  emm <- pb_quiet_df(suppressMessages(emmeans::emmeans(m, geno, lmer.df = "asymptotic")))
   ct <- if (type == "Tukey") emmeans::contrast(emm, "revpairwise", adjust = "tukey")
         else emmeans::contrast(emm, "trt.vs.ctrl", ref = match(control, lv), adjust = "dunnettx")
   ci <- as.data.frame(stats::confint(ct, level = 1 - alpha, adjust = if (type == "Tukey") "tukey" else "dunnettx"))
@@ -95,18 +100,23 @@ pb_classic_compare <- function(models, geno, type = c("LSD", "DMRT"), alpha = 0.
   if (!length(models)) stop("There is no ANOVA model to compare.", call. = FALSE)
   if (!all(vapply(models, inherits, NA, "lm") & !vapply(models, inherits, NA, "merMod")))
     stop("LSD and DMRT are given with the Standard ANOVA (single environment) or the Combined ANOVA (multi-environment). Choose that method and run again, or use Tukey / Dunnett.", call. = FALSE)
-  letters <- list(); stats <- list()
+  letters <- list(); stats <- list(); warn <- character()
   for (nm in names(models)) {
     m <- models[[nm]]
     x <- if (type == "DMRT") agricolae::duncan.test(m, geno, alpha = alpha, group = TRUE)
          else agricolae::LSD.test(m, geno, alpha = alpha, p.adj = "none", group = TRUE)
     g <- x$groups
     letters[[nm]] <- data.frame(Model = nm, Genotype = rownames(g), Mean = g[[1]], Group = trimws(as.character(g$groups)))
+    # agricolae compares the plain means; when plots are missing they can differ from the adjusted means of the analysis
+    e <- as.data.frame(pb_quiet_df(suppressMessages(emmeans::emmeans(m, geno)))); g1 <- letters[[nm]]
+    dif <- abs(g1$Mean - e$emmean[match(g1$Genotype, as.character(e[[geno]]))]) > 1e-6 * max(abs(g1$Mean))
+    if (any(dif | is.na(dif))) warn <- c(warn, sprintf("%s: the data have missing plots or environments, and %s (agricolae) compares the plain means, not the adjusted means of the analysis. They differ for %s. Use Tukey or Dunnett, which compare the adjusted means.",
+                                                       nm, type, paste(utils::head(g1$Genotype[dif | is.na(dif)], 5), collapse = ", ")))
     st <- x$statistics
     stats[[nm]] <- data.frame(Model = nm, `Error mean square` = st$MSerror, `Error df` = st$Df,
                               Critical = if (type == "DMRT") { if (is.null(x$duncan)) "differs between pairs (unequal replication)" else sprintf("%.4g to %.4g", min(x$duncan$CriticalRange), max(x$duncan$CriticalRange)) } else if (is.null(st$LSD)) "differs between pairs (unequal replication)" else sprintf("%.4g", st$LSD),
                               check.names = FALSE)
     names(stats[[nm]])[4] <- if (type == "DMRT") "Critical range (2 to p means)" else "LSD"
   }
-  list(table = NULL, letters = pb_bind(letters), stats = pb_bind(stats), type = type, alpha = alpha, classic = TRUE, warning = character())
+  list(table = NULL, letters = pb_bind(letters), stats = pb_bind(stats), type = type, alpha = alpha, classic = TRUE, warning = warn)
 }

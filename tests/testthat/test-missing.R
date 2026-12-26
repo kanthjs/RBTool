@@ -19,7 +19,8 @@ test_that("more than 20% missing gives a note but the analysis still runs", {
 
   d$Yield[seq(1, nrow(d), by = 4)] <- NA                     # about 27% overall
   expect_length(pb_one_stage(d, "Yield", "Genotype", "Env", "RCB", "Block")$missing, 1)
-  expect_length(pb_combined_anova(d, "Yield", "Genotype", "Env", "Block")$missing, 1)
+  m <- pb_combined_anova(d, "Yield", "Genotype", "Env", "Block")$missing   # a genotype has also lost a whole environment
+  expect_length(m, 2); expect_match(m[1], "no values for", fixed = TRUE)
 })
 
 test_that("the missing-value note does not take the number of environments for an environment name", {

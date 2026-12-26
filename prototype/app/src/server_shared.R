@@ -140,6 +140,40 @@ plot_scale <- function(p) if (identical(input[[paste0(p, "_dim")]], "custom")) a
 # Devices that also work in Shinylive (webR has no Cairo, so grDevices::png()/svg() fail there and the browser saves
 # Shiny's error page as .html): PNG through shiny::plotPNG (ragg when present), SVG through svglite, PDF through pdf().
 # pdf() cannot use a font file, so a plot with Thai text (thai = TRUE) goes into the PDF as a 300 dpi picture.
+# An SVG or PDF drawn on the smaller canvas of plot_scale() is enlarged to the size asked for, as the resolution does for
+# a PNG. SVG: width and height of the <svg> tag; its viewBox keeps the drawing.
+svg_enlarge <- function(file, k) if (k != 1) {
+  x <- paste(readLines(file, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  at <- regexpr("<svg[^>]*>", x); tag <- regmatches(x, at)
+  for (a in c("width", "height")) {
+    m <- regmatches(tag, regexec(sprintf("(\\s%s=['\"])([0-9.]+)", a), tag))[[1]]
+    if (length(m) == 3) tag <- sub(m[1], sprintf("%s%.2f", m[2], as.numeric(m[3]) * k), tag, fixed = TRUE)
+  }
+  x <- paste0(substr(x, 1, at - 1), tag, substr(x, at + attr(at, "match.length"), nchar(x)))
+  writeLines(enc2utf8(x), file, useBytes = TRUE)
+}
+# PDF: an update appended to the file written by pdf(), as the PDF format allows: a larger page (MediaBox) and a scaling
+# matrix before the content of each page. Text stays text and lines stay lines.
+pdf_enlarge <- function(file, k, wh) if (k != 1) {
+  raw <- readBin(file, "raw", file.size(file))
+  txt <- function(from, to) rawToChar(raw[from:to])
+  obj <- function(rx) { at <- grepRaw(rx, raw, all = TRUE, value = FALSE)
+    lapply(at, function(i) { e <- grepRaw("endobj", raw, offset = i, fixed = TRUE); txt(i, e + 5) }) }
+  pages <- obj("[0-9]+ 0 obj\n<< /Type /Pages ")[[1]]; page <- unlist(obj("[0-9]+ 0 obj\n<< /Type /Page "))
+  tail <- txt(max(grepRaw("trailer", raw, fixed = TRUE, all = TRUE)), length(raw))
+  size <- as.integer(sub("(?s).*/Size ([0-9]+).*", "\\1", tail, perl = TRUE)); prev <- sub("(?s).*startxref\\s+([0-9]+).*", "\\1", tail, perl = TRUE)
+  box <- c(0, 0, wh * 72)   # pdf() rounds the page to whole points
+  cm <- sprintf("%.6f 0 0 %.6f 0 0 cm\n", k, k)
+  new <- c(sub("MediaBox \\[[^]]*\\]", sprintf("MediaBox [%s]", paste(sprintf("%.2f", box), collapse = " ")), pages),
+           sub("/Contents ([0-9]+ 0 R)", sprintf("/Contents [%d 0 R \\1]", size), page),
+           sprintf("%d 0 obj\n<< /Length %d >>\nstream\n%sendstream\nendobj", size, nchar(cm), cm))
+  id <- as.integer(sub(" .*", "", new)); pos <- length(raw) + 1 + cumsum(c(0, nchar(new, "bytes") + 1))
+  xref <- paste0(sprintf("%d 1\n%010d 00000 n \n", id, as.integer(pos[seq_along(new)])), collapse = "")
+  add <- paste0("\n", paste0(new, "\n", collapse = ""), "xref\n", xref, "trailer\n",
+                sub("/Size [0-9]+", sprintf("/Size %d /Prev %s", size + 1L, prev), sub("(?s)trailer\\s*(<<.*?>>).*", "\\1", tail, perl = TRUE)),
+                sprintf("\nstartxref\n%d\n%%%%EOF\n", as.integer(pos[length(pos)])))
+  writeBin(c(raw, charToRaw(add)), file)
+}
 save_plot <- function(g, file, wh, dpi = 300, scale = 1, fmt = tools::file_ext(file), thai = FALSE) {
   w <- wh[1] / scale; h <- wh[2] / scale
   draw <- function() print(g)
@@ -161,6 +195,7 @@ save_plot <- function(g, file, wh, dpi = 300, scale = 1, fmt = tools::file_ext(f
         grDevices::svg(file, width = w, height = h, bg = "white")
         tryCatch(draw(), finally = grDevices::dev.off())
       }
+      svg_enlarge(file, scale)
     },
     pdf = {
       if (thai) {
@@ -171,6 +206,7 @@ save_plot <- function(g, file, wh, dpi = 300, scale = 1, fmt = tools::file_ext(f
       }
       grDevices::pdf(file, width = w, height = h, bg = "white")
       tryCatch(draw(), finally = grDevices::dev.off())
+      pdf_enlarge(file, scale, wh)
     },
     {
       shiny::plotPNG(draw, file, width = round(w * dpi * scale), height = round(h * dpi * scale),

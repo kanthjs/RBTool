@@ -77,7 +77,7 @@ pb_shukla_gls <- function(cell) {
 # function. ge_stats itself stops when fewer than two AMMI terms are significant (in metan::ammi_indexes), and it joins
 # tables sorted in different orders without matching the names; here every value is matched by genotype. The genotypes
 # are coded G0001, G0002, ... while metan runs, so that no name can be changed or sorted differently.
-# prob = 0.05 (z = 1.645) for the Annicchiarico index, as ge_stats; metan::Annicchiarico alone has 0.25.
+# prob = 0.25 (z = 0.674) for the Annicchiarico index, the default of metan::Annicchiarico; ge_stats has 0.05 (1.645).
 pb_stability_stats <- function(data, trait, geno, env, rep) {
   d <- pb_gxe_data(data, trait, geno, env, rep)
   lv <- levels(d$GEN); code <- sprintf("G%04d", seq_along(lv)); levels(d$GEN) <- code
@@ -85,10 +85,11 @@ pb_stability_stats <- function(data, trait, geno, env, rep) {
   eco <- pb_metan(metan::ecovalence(d, ENV, GEN, REP, Y, verbose = FALSE))$Y
   shu <- pb_metan(metan::Shukla(d, ENV, GEN, REP, Y, verbose = FALSE))$Y
   reg <- pb_metan(metan::ge_reg(d, ENV, GEN, REP, Y, verbose = FALSE))$Y$regression
-  ann <- pb_metan(metan::Annicchiarico(d, ENV, GEN, REP, Y, prob = 0.05, verbose = FALSE))$Y$general
+  ann <- pb_metan(metan::Annicchiarico(d, ENV, GEN, REP, Y, prob = 0.25, verbose = FALSE))$Y$general
   sup <- pb_metan(metan::superiority(d, ENV, GEN, Y, verbose = FALSE))$Y$index
   asv <- pb_asv(pb_metan(metan::performs_ammi(d, ENV, GEN, REP, Y, verbose = FALSE))$Y)
   wsb <- pb_metan(metan::waasb(d, ENV, GEN, REP, Y, verbose = FALSE))$Y$model; wsb <- wsb[wsb$type == "GEN", ]
+  if (pb_no_gxe(as.data.frame(wsb))) wsb$WAASB <- 0          # no GxE variance: all interaction BLUPs are 0
   cell <- tapply(d$Y, list(d$GEN, d$ENV), mean); m <- unname(rowMeans(cell))
   tab <- data.frame(Genotype = lv, Mean = m, `CV (%)` = unname(100 * apply(cell, 1, stats::sd) / m), `Wricke ecovalence` = at(eco, "Ecoval"),
                     `Shukla variance` = at(shu, "ShuklaVar"), `Slope b1` = at(reg, "b1"), `Deviation s2di` = at(reg, "s2di"),
@@ -163,13 +164,21 @@ pb_waasb <- function(data, trait, geno, env, rep, higher = TRUE) {
   w <- pb_metan(metan::waasb(d, ENV, GEN, REP, Y, mresp = if (higher) "h" else "l", wresp = 50, verbose = FALSE))
   r <- w$Y; m <- as.data.frame(r$model)
   g <- m[m$type == "GEN", ]; e <- m[m$type == "ENV", ]
-  tab <- data.frame(Genotype = as.character(g$Code), Mean = g$Y, WAASB = g$WAASB, `Mean (0-100)` = g$PctResp, `Stability (0-100)` = g$PctWAASB,
+  tab <- data.frame(Genotype = as.character(g$Code), Mean = g$Y, WAASB = g$WAASB, `Mean (0-100)` = round(g$PctResp, 10), `Stability (0-100)` = round(g$PctWAASB, 10),
                     `Rank: mean` = g$OrResp, `Rank: WAASB` = g$OrWAASB, check.names = FALSE)
-  pcs <- grep("^PC[0-9]+$", names(m), value = TRUE)
-  list(table = tab, env = data.frame(Environment = as.character(e$Code), Mean = e$Y, WAASB = e$WAASB),
-       lrt = as.data.frame(r$LRT), estimates = as.data.frame(r$ESTIMATES), pca = as.data.frame(r$PCA),
+  env_tab <- data.frame(Environment = as.character(e$Code), Mean = e$Y, WAASB = e$WAASB)
+  # A GxE variance estimated as 0 makes every interaction BLUP 0: WAASB is 0 for all and no stability score exists.
+  # metan gives NA and still numbers the genotypes 1, 2, 3, ... in `Rank: WAASB`.
+  no_gxe <- pb_no_gxe(m)
+  if (no_gxe) { tab$WAASB <- 0; tab$`Stability (0-100)` <- NA_real_; tab$`Rank: WAASB` <- NA_real_; env_tab$WAASB <- 0 }
+  lrt <- as.data.frame(r$LRT); lrt$P <- pb_boundary_p(lrt$LRT, lrt$`Pr(>Chisq)`)
+  list(table = tab, env = env_tab, no_gxe = no_gxe,
+       lrt = lrt, estimates = as.data.frame(r$ESTIMATES), pca = as.data.frame(r$PCA),
        model = w, higher = higher, trait = trait)
 }
+
+# TRUE when metan::waasb found no GxE variance (`m`: the $model table of one trait)
+pb_no_gxe <- function(m) { x <- m$WAASB[m$type == "GEN"]; anyNA(x) || max(x) <= 1e-8 * max(1, abs(m$Y)) }
 
 # Multi-trait selection (Olivoto et al. 2019, 2021; metan): MTSI from the WAASBY of each trait (metan::mtsi), and MGIDI
 # from the genotype BLUPs or means (metan::mgidi), both selecting SI percent of the genotypes nearest the ideotype.
@@ -185,10 +194,13 @@ pb_multi_trait <- function(data, traits, geno, env, rep, lower = character(), si
   d0 <- pb_gxe_data(data, traits[1], geno, env, rep)        # checks the design on the first trait
   d <- data.frame(ENV = pb_factor(data[[env]]), GEN = pb_factor(data[[geno]]), REP = pb_factor(data[[rep]]))
   for (i in seq_along(traits)) d[[safe[i]]] <- pb_num(data[[traits[i]]])
-  d <- droplevels(d[stats::complete.cases(d), ])
+  d_all <- d; d <- droplevels(d[stats::complete.cases(d), ])
+  if (!nrow(d)) stop("No row has a value for every trait.", call. = FALSE)
+  missing <- pb_dropped_notes(d_all, d, safe, lab)
   if (any(table(d$GEN, d$ENV) == 0)) stop("Every genotype must have all the traits in every environment (rows with a missing trait are left out).", call. = FALSE)
   ide <- ifelse(traits %in% lower, "l", "h")
   w <- pb_metan(metan::waasb(d, ENV, GEN, REP, dplyr::all_of(safe), mresp = ide, wresp = rep(wy, length(safe)), verbose = FALSE))
+  no_gxe <- traits[vapply(safe, function(s) pb_no_gxe(as.data.frame(w[[s]]$model)), NA)]   # metan then uses the mean alone
   relabel <- function(x) { x <- as.data.frame(x); for (k in names(x)) if (is.character(x[[k]]) || is.factor(x[[k]])) { v <- as.character(x[[k]]); i <- v %in% safe; v[i] <- lab[v[i]]; x[[k]] <- v }
                            names(x) <- ifelse(names(x) %in% safe, lab[names(x)], names(x)); x }
   mt <- pb_metan(metan::mtsi(w, SI = si, verbose = FALSE))
@@ -198,13 +210,30 @@ pb_multi_trait <- function(data, traits, geno, env, rep, lower = character(), si
   dropped <- unname(lab[setdiff(safe, keep)])
   mg <- if (length(keep) >= 2) pb_metan(metan::mgidi(gm[c("GEN", keep)], SI = si, ideotype = ide[match(keep, safe)], verbose = FALSE))
   gmeans <- stats::aggregate(d[safe], list(Genotype = as.character(d$GEN)), mean); names(gmeans)[-1] <- traits
-  list(mtsi = mt, mgidi = mg, model = w, traits = traits, gen_means = gmeans, lower = lower, si = si, wy = wy, mgidi_on = mgidi_on, dropped = dropped,
+  list(mtsi = mt, mgidi = mg, model = w, traits = traits, gen_means = gmeans, lower = lower, si = si, wy = wy, mgidi_on = mgidi_on, dropped = dropped, no_gxe = no_gxe, missing = missing,
        mtsi_table = data.frame(Genotype = mt$MTSI$Genotype, MTSI = mt$MTSI$MTSI, Selected = ifelse(mt$MTSI$Genotype %in% mt$sel_gen, "yes", "")),
        mtsi_dif = relabel(mt$sel_dif_trait),
        mgidi_table = if (!is.null(mg)) data.frame(Genotype = mg$MGIDI$Genotype, MGIDI = mg$MGIDI$MGIDI, Selected = ifelse(mg$MGIDI$Genotype %in% mg$sel_gen, "yes", "")),
        mgidi_dif = if (!is.null(mg)) relabel(mg$sel_dif),
        mgidi_contri = if (!is.null(mg)) relabel(mg$contri_fac),
        relabel = relabel)
+}
+
+# What a multi-trait analysis leaves out for all traits because one trait is missing: environments, genotypes, plots.
+pb_dropped_notes <- function(all, used, safe, lab) {
+  out <- character()
+  for (k in c("ENV", "GEN")) {
+    what <- if (k == "ENV") "Environment" else "Genotype"
+    for (g in setdiff(levels(all[[k]]), levels(used[[k]]))) {
+      x <- all[which(all[[k]] == g), safe, drop = FALSE]; none <- safe[vapply(x, function(v) all(is.na(v)), NA)]
+      out <- c(out, sprintf("%s %s is left out for all traits, because %s.", what, g,
+                            if (length(none)) paste(paste(lab[none], collapse = ", "), "has no values there") else "no plot has a value for every trait"))
+    }
+  }
+  rest <- all$ENV %in% levels(used$ENV) & all$GEN %in% levels(used$GEN)
+  n <- sum(rest) - nrow(used)
+  if (n > 0) out <- c(out, sprintf("%d of %d plots miss a value for at least one trait and are left out for all traits.", n, sum(rest)))
+  out
 }
 
 # WAASBY over weighting scenarios (metan::wsmp): the ranks of the genotypes when the weight of the mean goes from 0 to

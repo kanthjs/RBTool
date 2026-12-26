@@ -29,7 +29,10 @@ observeEvent(input$go_gxe, {
                                              mgidi_on = input$gxe_mgidi_on %||% "blup"))))))
   if (!is.null(r$res)) {
     r$res$kind <- input$gxe_kind
-    r$res$missing <- unlist(lapply(input$gxe_trait, function(t) pb_empty_env_notes(d, t, input$gxe_env)))
+    if (input$gxe_kind != "mtsi") {
+      r$res$missing <- pb_empty_env_notes(d, input$gxe_trait, input$gxe_env)
+      r$res$cells <- ge_cells(d, input$gxe_trait, input$gxe_geno, input$gxe_env)   # the heatmap stays with this run
+    }
   }
   rv$gxe <- r$res; rv$gxe_err <- r$err; rv$gxe_set <- settings_of("gxe", stale_extra$gxe); rv$gxe_name <- gxe_dat()$name; rv$gxe_check <- gxe_check(); rv$gxe_th <- run_has_thai("gxe", gxe_dat()$d)
 })
@@ -42,12 +45,13 @@ gxe_label <- c(fw = "Finlay-Wilkinson regression", er = "Eberhart-Russell regres
 # WAASBY at the live weight (metan's definition on its 0-100 scales), ranks and the four quadrants of the mean vs. WAASB plot
 waasby_table <- reactive({
   r <- rv$gxe; req(r, r$kind == "waasb"); t <- r$table; wy <- input$wy_live %||% 50
-  t$WAASBY <- (t$`Mean (0-100)` * wy + t$`Stability (0-100)` * (100 - wy)) / 100
+  t$WAASBY <- if (isTRUE(r$no_gxe)) t$`Mean (0-100)` else (t$`Mean (0-100)` * wy + t$`Stability (0-100)` * (100 - wy)) / 100   # no GxE: the mean alone, as metan
   t$`Rank: WAASBY` <- rank(-t$WAASBY, ties.method = "min")
   n_sel <- max(1, round(nrow(t) * (input$si_live %||% 15) / 100))
   t$Selected <- ifelse(t$`Rank: WAASBY` <= n_sel, "yes", "")
   good_mean <- if (isTRUE(r$higher)) t$Mean >= mean(t$Mean) else t$Mean <= mean(t$Mean); stable <- t$WAASB <= mean(t$WAASB)
   t$Quadrant <- ifelse(stable & good_mean, "IV: stable, good mean", ifelse(!stable & good_mean, "II: good mean, unstable", ifelse(stable, "III: stable, poor mean", "I: unstable, poor mean")))
+  if (isTRUE(r$no_gxe)) t$Quadrant <- ifelse(good_mean, "good mean (no GxE)", "poor mean (no GxE)")
   t[order(t$`Rank: WAASBY`), c("Genotype", "Mean", "WAASB", "WAASBY", "Rank: WAASBY", "Selected", "Quadrant", "Rank: mean", "Rank: WAASB")]
 })
 gxe_tables <- function() {
@@ -73,7 +77,9 @@ gxe_words <- function(x) {
 }
 gxe_thai <- function(r) {
   x <- switch(r$kind,
-  waasb = { t <- waasby_table(); e <- r$estimates; h <- e$Values[e$Parameters == "Heritability"]; p_ge <- r$lrt[["Pr(>Chisq)"]][3]
+  waasb = { t <- waasby_table(); e <- r$estimates; h <- e$Values[e$Parameters == "Heritability"]; p_ge <- r$lrt$P[3]
+    if (isTRUE(r$no_gxe)) sprintf("WAASB/WAASBY ของ %s: %s พันธุ์ที่ค่าเฉลี่ยดีที่สุดคือ %s; คัดเลือก %d%% ได้ %s; อัตราพันธุกรรมรวมทุกสถานที่ = %.2f",
+            r$trait, no_gxe_txt, t$Genotype[1], input$si_live %||% 15, paste(t$Genotype[t$Selected == "yes"], collapse = ", "), h) else
     sprintf("WAASB/WAASBY ของ %s: น้ำหนักค่าเฉลี่ย %d%% และเสถียรภาพ %d%% พันธุ์ที่ WAASBY สูงสุดคือ %s; คัดเลือก %d%% ได้ %s; พันธุ์ที่เสถียรที่สุด (WAASB ต่ำสุด) คือ %s; อัตราพันธุกรรมรวมทุกสถานที่ = %.2f%s",
             r$trait, input$wy_live %||% 50, 100 - (input$wy_live %||% 50), t$Genotype[1], input$si_live %||% 15, paste(t$Genotype[t$Selected == "yes"], collapse = ", "),
             t$Genotype[which.min(t$WAASB)], h, if (isTRUE(p_ge < 0.05)) " และปฏิสัมพันธ์ G×E มีนัยสำคัญ (LRT)" else "") },
@@ -90,15 +96,17 @@ gxe_thai <- function(r) {
          sprintf("Eberhart-Russell (alpha = %.2f): พันธุ์ที่เสถียร (slope ไม่ต่างจาก 1 และ s2di ไม่ต่างจาก 0) มี %d พันธุ์%s; ตอบสนองต่อสภาพแวดล้อมดีมากกว่าค่าเฉลี่ย (b1 > 1) %d พันธุ์, น้อยกว่าค่าเฉลี่ย (b1 < 1) %d พันธุ์; ค่า s2di ต่างจาก 0 (ทำนายผลได้ยาก) %d พันธุ์",
                  r$alpha, length(st), if (length(st)) paste0(" ได้แก่ ", paste(st[order(-t$Mean[match(st, t$Genotype)])], collapse = ", ")) else "",
                  sum(t$Response == "above average (b1 > 1)"), sum(t$Response == "below average (b1 < 1)"), sum(t$Predictable == "no (s2di > 0)")) },
-  shukla = { t <- r$table; sprintf("พันธุ์ที่เสถียรที่สุดตามค่า Shukla's stability variance (ค่าต่ำสุด) คือ %s และไม่เสถียรที่สุดคือ %s เมื่อพิจารณาทั้งผลผลิตและเสถียรภาพ (ผลรวมลำดับของ Kang) พันธุ์ที่ดีที่สุดคือ %s",
+  shukla = { t <- r$table; sprintf("พันธุ์ที่เสถียรที่สุดตามค่า Shukla's stability variance (ค่าต่ำสุด) คือ %s และไม่เสถียรที่สุดคือ %s เมื่อพิจารณาทั้งค่าเฉลี่ย (ถือว่าค่าสูงดี) และเสถียรภาพ (ผลรวมลำดับของ Kang) พันธุ์ที่ดีที่สุดคือ %s",
              t$Genotype[which.min(t$`Shukla variance`)], t$Genotype[which.max(t$`Shukla variance`)], t$Genotype[which.min(t$`Sum of ranks (Kang)`)]) },
-  stats = { t <- r$table; sprintf("ค่าเฉลี่ยสูงสุด: %s; Wricke ecovalence ต่ำสุด (เสถียร): %s; Annicchiarico สูงสุด: %s", t$Genotype[which.max(t$Mean)], t$Genotype[which.min(t$`Wricke ecovalence`)], t$Genotype[which.max(t$`Annicchiarico Wi (%)`)]) },
+  stats = { t <- r$table; sprintf("ค่าเฉลี่ยสูงสุด: %s; Wricke ecovalence ต่ำสุด (เสถียร): %s; Annicchiarico สูงสุด (ถือว่าค่าสูงดี): %s", t$Genotype[which.max(t$Mean)], t$Genotype[which.min(t$`Wricke ecovalence`)], t$Genotype[which.max(t$`Annicchiarico Wi (%)`)]) },
   ammi = { a <- r$anova; pc <- a[grepl("^PC", a$Source), ]; sprintf("ปฏิสัมพันธ์ พันธุ์ × %s แยกได้ %d องค์ประกอบ PC1 และ PC2 อธิบายได้ %.1f%% และ %.1f%% ของผลรวมกำลังสองของปฏิสัมพันธ์", col_lab("gxe", "env", "สภาพแวดล้อม"), nrow(pc), pc$`% of GxE`[1], pc$`% of GxE`[2]) },
   gge = { e <- r$explained; sprintf("GGE biplot: PC1 และ PC2 อธิบายความผันแปรของพันธุ์และปฏิสัมพันธ์ได้ %.1f%% และ %.1f%% (รวม %.1f%%)", e[1, 2], e[2, 2], e[1, 2] + e[2, 2]) })
   gxe_words(x)
 }
 # notes on what was left out and how to read the tables, for the screen and the Word report
 gxe_notes <- function(r) c(
+  if (r$kind == "waasb" && isTRUE(r$no_gxe)) "The genotype x environment variance is estimated as 0, so WAASB is 0 for every genotype and stability cannot be ranked. WAASBY is the score of the mean alone, whatever the weight.",
+  if (r$kind == "mtsi" && length(r$no_gxe)) sprintf("The genotype x environment variance of %s is estimated as 0: MTSI uses the mean alone for it, not stability.", paste(r$no_gxe, collapse = ", ")),
   if (r$kind == "mtsi" && length(r$dropped)) sprintf("Left out of MGIDI because their genotype BLUPs do not vary (no genetic variance across environments): %s. Choose \"Genotype means\" to use them.", paste(r$dropped, collapse = ", ")),
   if (r$kind == "mtsi" && is.null(r$mgidi)) "MGIDI needs at least two traits with genetic variance. Choose \"Genotype means\" in step 4 (Selection), or other traits.",
   if (r$kind == "shukla" && is.character(r$pbtools)) paste("The PBTools model (nlme::gls) could not be fitted to these data:", r$pbtools),
@@ -134,17 +142,15 @@ copy_btn("cp_gxe_read", function() reading_text(gxe_reading(rv$gxe)), "interpret
 # WAASBY ranks over weighting scenarios: computed only when that plot is asked for (about 20 s in the browser)
 wsmp_res <- reactive({ r <- rv$gxe; req(r, r$kind == "waasb")
   withProgress(message = "Computing the weighting scenarios", value = 0.5, pb_wsmp(r$model, isTRUE(r$higher))) })
-# genotype x environment cell means of the analysed trait, from the data of the screen
-gxe_cells <- function(r) {
-  d <- gxe_dat()$d; g <- input$gxe_geno; e <- input$gxe_env; y <- r$trait
-  validate(need(all(c(g, e, y) %in% names(d)), "Run the analysis again: the variables have changed."))
-  a <- stats::aggregate(pb_num(d[[y]]), list(Genotype = as.character(d[[g]]), Environment = as.character(d[[e]])), mean, na.rm = TRUE)
-  stats::setNames(a, c("Genotype", "Environment", "Mean"))
+# genotype x environment cell means of a trait
+ge_cells <- function(d, y, g, e) {
+  a <- data.frame(Genotype = as.character(pb_factor(d[[g]])), Environment = as.character(pb_factor(d[[e]])), Mean = pb_num(d[[y]]))
+  stats::aggregate(Mean ~ Genotype + Environment, a[stats::complete.cases(a), ], mean)
 }
 gxe_plot_obj <- reactive({
   r <- rv$gxe; req(r)
   view <- if (r$kind %in% c("fw", "er")) input$reg_view %||% "quad" else if (r$kind %in% c("shukla", "stats")) input$stab_view %||% "orig" else "orig"
-  if (view == "heat") return(ge_heatmap(gxe_cells(r), "Genotype x environment means", r$trait))
+  if (view == "heat") return(ge_heatmap(r$cells, "Genotype x environment means", r$trait))
   if (view == "quad" && r$kind == "fw") return(mean_slope_plot(r$table, "Finlay-Wilkinson: mean and responsiveness"))
   if (view == "quad" && r$kind == "er") { t <- r$table; t$s2di <- pmax(t$`Deviation variance (s2di)`, 0); t$Stable <- t$`Stable (Eberhart-Russell)`
     return(mean_slope_plot(t, "Eberhart-Russell: mean, slope b and deviation s2di", size_var = "s2di", colour_var = "Stable") +
@@ -172,7 +178,9 @@ gxe_plot_obj <- reactive({
       resid = metan::residual_plots(r$model, plot_theme = theme_rbtool(), col.point = pub_col[["gen"]], col.line = pub_col[["env"]]),
       metan_tidy(metan::plot_scores(r$model, leg.lab = c("Environment", "Genotype"), type = as.integer(input$ammi_type %||% 2), plot_theme = theme_rbtool(), col.gen = pub_col[["gen"]], col.env = pub_col[["env"]],
                          col.segm.env = pub_col[["env"]], col.line = pub_col[["line"]]))),
-    waasb = switch(input$waasb_view %||% "rank",
+    waasb = { if (isTRUE(r$no_gxe)) validate(need(!(input$waasb_view %||% "rank") %in% c("quad", "pc", "scen", "eigen"),
+                                                    "The genotype x environment variance is 0, so there is no stability to plot. See WAASBY or the BLUPs."))
+      switch(input$waasb_view %||% "rank",
       quad = metan_tidy(metan::plot_scores(r$model, leg.lab = c("Environment", "Genotype"), type = 3, plot_theme = theme_rbtool(), col.gen = pub_col[["gen"]], col.env = pub_col[["env"]], col.line = pub_col[["line"]])),
       pc = metan_tidy(metan::plot_scores(r$model, leg.lab = c("Environment", "Genotype"), type = 2, plot_theme = theme_rbtool(), col.gen = pub_col[["gen"]], col.env = pub_col[["env"]], col.segm.env = pub_col[["env"]], col.line = pub_col[["line"]])),
       scen = plot(wsmp_res(), type = 2) + ggplot2::theme(axis.text = ggplot2::element_text(colour = "black")),
@@ -184,8 +192,8 @@ gxe_plot_obj <- reactive({
       { t <- waasby_table(); t$Genotype <- factor(t$Genotype, levels = rev(t$Genotype))
         ggplot2::ggplot(t, ggplot2::aes(WAASBY, Genotype, fill = Selected == "yes")) + ggplot2::geom_col(width = .7) +
           ggplot2::scale_fill_manual(values = c(`TRUE` = brand[["main"]], `FALSE` = "grey70"), labels = c(`TRUE` = "selected", `FALSE` = "not selected"), name = NULL) +
-          ggplot2::labs(x = sprintf("WAASBY (mean %d%%, stability %d%%)", input$wy_live %||% 50, 100 - (input$wy_live %||% 50)), y = NULL, title = paste("WAASBY:", r$trait)) +
-          ggplot2::theme_minimal(base_size = 13) + ggplot2::theme(legend.position = "bottom") }),
+          ggplot2::labs(x = sprintf("WAASBY (mean %d%%, stability %d%%)", input$wy_live %||% 50, 100 - (input$wy_live %||% 50)), y = NULL, title = paste0("WAASBY: ", r$trait, if (isTRUE(r$no_gxe)) " (mean only: no GxE)")) +
+          ggplot2::theme_minimal(base_size = 13) + ggplot2::theme(legend.position = "bottom") }) },
     mtsi = switch(input$mt_view %||% "mgidi",
       mtsi = plot(r$mtsi, col.sel = pub_col[["sel"]], col.nonsel = pub_col[["nonsel"]]), mtsi_contri = plot(r$mtsi, type = "contribution"),
       corr = metan::corr_plot(r$gen_means[-1]),

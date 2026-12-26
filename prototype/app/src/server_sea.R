@@ -30,25 +30,30 @@ output$sea_msg <- msg_ui("sea", "Run single-environment analysis")
 track_stale("sea", "sea")
 sea_check <- check_server("sea", sea_dat)
 
+# texts with one value per trait: "Yield: A; Height: B", or only the value when there is one trait
+per_trait <- function(trait, text) if (length(unique(trait)) < 2) paste(text, collapse = ", ") else paste(paste0(trait, ": ", text), collapse = "; ")
+# the row with the highest mean of each trait
+top_rows <- function(m) do.call(rbind, lapply(unique(m$Trait), function(t) { x <- m[m$Trait == t, ]; x[which.max(x$Mean), ] }))
+best_text <- function(m) { b <- top_rows(m); per_trait(b$Trait, sprintf("%s (%s%s)", b$Genotype, vapply(b$Mean, fmt_n, ""), if (is.null(b$Environment)) "" else paste0(", ", b$Environment))) }
 sea_thai <- function(r) {
   s <- r$summary; n_env <- if (is.null(s$Environment)) 1 else length(unique(s$Environment))
   g <- col_lab("sea", "geno", "พันธุ์"); e <- col_lab("sea", "env", "สถานที่"); b <- col_lab("sea", "block", "บล็อก")
   if (identical(r$method, "anova")) {
-    m <- r$means; best <- m[which.max(m$Mean), ]; sig <- sum(s$`P (genotype)` < 0.05, na.rm = TRUE)
-    return(sprintf("วิเคราะห์ %s ด้วยการวิเคราะห์ความแปรปรวนแบบมาตรฐาน (RCBD, %s และ %s เป็น fixed effect) %s แตกต่างกันอย่างมีนัยสำคัญ (F test, p < 0.05) %d จาก %d %s; ค่าสัมประสิทธิ์ความแปรผัน (CV) อยู่ระหว่าง %.1f%% ถึง %.1f%%%s ค่าเฉลี่ยสูงสุดคือ %s (%s%s) ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
+    m <- r$means; sig <- sum(s$`P (genotype)` < 0.05, na.rm = TRUE)
+    return(sprintf("วิเคราะห์ %s ด้วยการวิเคราะห์ความแปรปรวนแบบมาตรฐาน (RCBD, %s และ %s เป็น fixed effect) %s แตกต่างกันอย่างมีนัยสำคัญ (F test, p < 0.05) %d จาก %d %s; ค่าสัมประสิทธิ์ความแปรผัน (CV) อยู่ระหว่าง %.1f%% ถึง %.1f%%%s ค่าเฉลี่ยสูงสุดคือ %s ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
             paste(unique(s$Trait), collapse = ", "), b, g, g, sig, nrow(s), if (n_env > 1) paste0(e, "/ลักษณะ") else "ลักษณะ", min(s$`CV (%)`), max(s$`CV (%)`),
             if (max(s$`CV (%)`) > 20) " (CV เกิน 20% ความแม่นยำของการทดลองค่อนข้างต่ำ)" else "",
-            best$Genotype, fmt_n(best$Mean), if (!is.null(best$Environment)) paste0(", ", best$Environment) else "", g))
+            best_text(m), g))
   }
   if (isTRUE(r$random)) {
     sig <- sum(s$`LRT p-value` < 0.05, na.rm = TRUE)
     sprintf("วิเคราะห์ %s ด้วย linear mixed model แผนการทดลองแบบ %s โดยให้ %s เป็น random effect ความแปรปรวนทางพันธุกรรมมีนัยสำคัญ (likelihood ratio test, p < 0.05) %d จาก %d %s ค่าอัตราพันธุกรรม (heritability) อยู่ระหว่าง %.2f ถึง %.2f",
             paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, sig, nrow(s), if (n_env > 1) paste0(e, "/ลักษณะ") else "ลักษณะ", min(s$Heritability), max(s$Heritability))
   } else {
-    m <- r$means; best <- m[which.max(m$Mean), ]
-    sprintf("วิเคราะห์ %s ด้วย linear mixed model แผนการทดลองแบบ %s โดยให้ %s เป็น fixed effect ได้ค่าเฉลี่ยปรับแล้ว (BLUE) ของ %d %s ค่าเฉลี่ยสูงสุดคือ %s (%s%s) ค่า SED เฉลี่ย %s ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
-            paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, length(unique(m$Genotype)), g, best$Genotype, fmt_n(best$Mean),
-            if (!is.null(best$Environment)) paste0(", ", best$Environment) else "", fmt_n(mean(s$`Average SED`)), g)
+    m <- r$means; sed <- tapply(s$`Average SED`, factor(s$Trait, unique(s$Trait)), mean)
+    sprintf("วิเคราะห์ %s ด้วย linear mixed model แผนการทดลองแบบ %s โดยให้ %s เป็น fixed effect ได้ค่าเฉลี่ยปรับแล้ว (BLUE) ของ %d %s ค่าเฉลี่ยสูงสุดคือ %s ค่า SED เฉลี่ย %s ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
+            paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, length(unique(m$Genotype)), g, best_text(m),
+            per_trait(names(sed), vapply(sed, fmt_n, "")), g)
   }
 }
 output$sea_results <- renderUI({
@@ -67,7 +72,7 @@ output$sea_results <- renderUI({
     result_card(if (isTRUE(r$random)) "Predicted genotype values (BLUPs)" else if (identical(r$method, "anova")) "Genotype means and SE" else "Adjusted genotype means (BLUEs) and SE", html_table(fmt_df(r$means)), copy = "cp_sea_means"),
     if (!is.null(r$varcomp)) result_card("Variance components", html_table(fmt_df(r$varcomp)), copy = "cp_sea_vc"),
     if (!is.null(r$lrt)) result_card("Likelihood ratio test of the genotype variance", html_table(fmt_df(r$lrt)),
-      p(class = "text-muted small mb-0", "REML fits with and without the genotype term, as PBTools (lme4 anova, refit = FALSE).")),
+      p(class = "text-muted small mb-0", "REML fits with and without the genotype term, as PBTools (lme4 anova, refit = FALSE). P: a variance cannot be below 0, so the p-value is half that of the chi-square test with 1 df (Self & Liang 1987; Stram & Lee 1994). P (chi-square) is the value of PBTools.")),
     result_card("Model", tags$pre(class = "small mb-0", paste(names(r$formulas), r$formulas, sep = ":  ", collapse = "\n"))))
 })
 copy_btn("cp_sea_th", function() sea_thai(rv$sea), "summary")
