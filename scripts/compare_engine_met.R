@@ -12,7 +12,11 @@ met_case <- function(case, data, traits, geno, env, design, block, column = NULL
   ev <- e$varcomp; pv <- p$varcomp; pv$Group <- pv$Groups
   m <- match_on(ev, pv, c("Trait", "Group"))
   cmp(case, "variance components", m$a$Variance, m$b$Variance, 1e-3)
-  if (random) cmp(case, "heritability (PBTools rounds to 2 decimals)", round(e$info$Heritability, 2), p$info$Heritability, 0.011)
+  if (random) {   # PBTools divides the error by the number of environments twice (PORTING.md): its formula, from the engine's variances
+    h <- vapply(traits, function(tr) { v <- e$varcomp[e$varcomp$Trait == tr, ]; i <- e$info[e$info$Trait == tr, ]
+      g <- v$Variance[v$Group == geno]; g / (g + v$Variance[v$Group == paste0(geno, ":", env)] / i$Environments + v$Variance[v$Group == "Residual"] / (i$`Plots per genotype` * i$Environments)) }, 0)
+    cmp(case, "heritability by the PBTools formula (rounded to 2 decimals)", round(unname(h), 2), p$info$Heritability, 0.011)
+  }
   pl <- p$lrt[p$lrt$Model == "Model1", ]; el <- e$lrt[!is.na(e$lrt$Chisq), ]
   keep <- if (random) c("Geno", "Env", "GenoEnv") else c("Env", "GenoEnv")   # fixed genotype: see PORTING.md (old lme4 optimum)
   el$Test <- c(Genotype = "Geno", Environment = "Env", `Genotype x Environment` = "GenoEnv")[el$Test]

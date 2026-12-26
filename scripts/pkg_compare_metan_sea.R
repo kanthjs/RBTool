@@ -19,6 +19,6 @@ for (site in c("E1", "E2")) {
 o <- pb_one_stage(rcb, "Yield", "Genotype", "Env", "RCB", "Block", random = TRUE)
 w <- suppressWarnings(gamem_met(rcb, Env, Genotype, Block, Yield, verbose = FALSE))$Yield
 cat("\n== one-stage, genotype random ==\nengine (PBTools model):\n"); print(o$varcomp[, c("Group", "Variance")])
-cat("heritability (PBTools formula):", round(o$info$Heritability, 3), "\n")
+cat("heritability:", round(o$info$Heritability, 3), "\n")
 cat(sprintf("metan::gamem_met (%s):\n", deparse(w$formula))); print(as.data.frame(w$random))
 cat("h2mg:", round(est(w, "h2mg"), 3), "\n")

@@ -291,6 +291,7 @@ method_topics <- list(
       tags$ul(
         tags$li(strong("ฟังก์ชันฟิตโมเดล: "), "ใช้ ", code("lme4::lmer()"), " กำหนดให้ สถานที่ (Env), บล็อกภายในสถานที่ (Rep%in%Env หรือ Block%in%Env), และปฏิสัมพันธ์พันธุ์ × สถานที่ (Geno:Env) เป็น random effects"),
         tags$li(strong("ประมาณค่าเฉลี่ยพันธุ์ (BLUE / BLUP): "), "เมื่อพันธุ์เป็น Fixed ได้ค่าเฉลี่ยรวมทุกสถานที่ (BLUE) และ SE ด้วย ", code("emmeans::emmeans()"), "; เมื่อพันธุ์เป็น Random ได้ค่า BLUP และอัตราพันธุกรรมรวมทุกสถานที่"),
+        tags$li(strong("อัตราพันธุกรรม (H²): "), "H² = σ²g / (σ²g + σ²ge/e + σ²e/n) โดย e คือจำนวนสถานที่ และ n คือค่าเฉลี่ยฮาร์มอนิกของจำนวนแปลงต่อพันธุ์รวมทุกสถานที่ (เท่ากับ r × e เมื่อข้อมูลครบ) ค่านี้ต่ำกว่าของ PBTools 1.1 เพราะ PBTools หาร σ²e ด้วยจำนวนสถานที่ซ้ำสองครั้ง"),
         tags$li(strong("การทดสอบ G×E Interaction: "), "ทดสอบนัยสำคัญของปฏิสัมพันธ์พันธุ์ × สถานที่ ด้วย Likelihood Ratio Test (LRT) ผ่าน ", code("stats::anova(m0, m, refit = FALSE)")),
         tags$li(strong("ค่าเฉลี่ยพันธุ์ในแต่ละสถานที่ (G×E Means): "), "ทำนายค่าเฉลี่ยรายสถานที่โดยไม่รวมอิทธิพลของบล็อกด้วย ", code("stats::predict(m, re.form = ~ (1|Env) + (1|Geno:Env))"))
       )
