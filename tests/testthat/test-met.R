@@ -115,3 +115,12 @@ test_that("a genotype with missing plots has a larger variance of its stage-1 me
   expect_equal(e1$Genotype[which.max(e1$VarMean)], "GEN2"); expect_gt(max(e1$VarMean) / median(e1$VarMean), 2)
   expect_silent(x <- pb_two_stage(s1, weight = "gxe")); expect_equal(nrow(x$geno), 15)
 })
+
+test_that("two-stage results carry the name of the trait", {
+  s1 <- pb_stage1(rcb, "Yield", "Genotype", "RCB", "Block", env = "Env")
+  for (rnd in c(TRUE, FALSE)) { x <- pb_two_stage(s1, weight = "gxe", random = rnd)
+    for (k in c("info", "varcomp", "lrt", "geno", "env", "diag", "descriptive")) if (!is.null(x[[k]])) expect_equal(unique(as.character(x[[k]]$Trait)), "Yield") }
+  expect_named(x$models, "Yield"); expect_equal(unique(pb_pairwise(x$models, "Genotype", "Tukey")$letters$Model), "Yield")
+  # a table from elsewhere keeps the name of its column
+  attr(s1, "trait") <- NULL; expect_equal(pb_two_stage(s1)$geno$Trait[1], "Mean")
+})

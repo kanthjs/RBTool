@@ -42,8 +42,8 @@ met_thai <- function(r) {
   if (identical(r$method, "combined ANOVA")) return(met_anova_thai(r))
   i <- r$info; ge <- r$lrt[!is.na(r$lrt$Chisq) & r$lrt$Test == "Genotype x Environment", ]
   g <- col_lab("met", "geno", "พันธุ์"); e <- col_lab("met", "env", "สถานที่")
-  paste0(sprintf("วิเคราะห์ข้อมูลหลายสถานที่แบบ%s (%d %s, %d %s) โดยให้ %s เป็น %s",
-                 if (r$method == "one-stage") "ขั้นตอนเดียว (one-stage)" else "สองขั้นตอน (two-stage)", i$Environments[1], e, i$Genotypes[1], g, g,
+  paste0(sprintf("วิเคราะห์ %s หลายสถานที่แบบ%s (%d %s, %d %s) โดยให้ %s เป็น %s",
+                 paste(i$Trait, collapse = ", "), if (r$method == "one-stage") "ขั้นตอนเดียว (one-stage)" else "สองขั้นตอน (two-stage)", i$Environments[1], e, i$Genotypes[1], g, g,
                  if (isTRUE(r$random)) "random effect" else "fixed effect"),
          if (NROW(ge)) sprintf(" ปฏิสัมพันธ์ระหว่าง %s กับ %s (likelihood ratio test) %s", g, e,
                                per_trait(ge$Trait, sprintf("%s (p %s)", ifelse(ge$P < 0.05, "มีนัยสำคัญทางสถิติ", "ไม่มีนัยสำคัญทางสถิติ"),
