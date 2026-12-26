@@ -20,6 +20,7 @@ First version for general use.
 - Word report: it now has the warnings of the screen (data check, missing values, weights 1/SE²), the Thai summary and the notes on the tables, and lists only the settings that the chosen method uses.
 
 ### Fixed (2026-12-26)
+- Two-stage: the tables, plots, Excel file and Word report called the trait "Mean"; they now give its name. The Thai summaries of one-stage and two-stage name the trait too.
 - Combined ANOVA with environments fixed and a genotype missing in an environment: the LSD was empty and Tukey stopped. The genotype means are now adjusted with the additive model and tested with the pooled error, and a note names the empty cells (also with environments random).
 - LSD and DMRT compare plain means (agricolae). When plots are missing and these differ from the adjusted means of the analysis, a note now says so and for which genotypes.
 - WAASB when the GxE variance is estimated as 0: the genotypes were still ranked 1, 2, 3, ... for stability. WAASB is now 0 for all without ranks, WAASBY uses the mean alone, and the screen and the report say so. MTSI names the traits for which it uses the mean alone.

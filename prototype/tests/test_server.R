@@ -78,6 +78,7 @@ testServer(app, {
   session$setInputs(met_method = "mixed", met_stage = "two", met_weight = "none")
   go("go_met", met_random = "fixed")
   check(is.null(rv$met_err) && nrow(rv$met$stage1) == 165, paste("two-stage from plot data: 165 stage-1 means", rv$met_err))
+  check(rv$met$geno$Trait[1] == "Yield" && identical(names(rv$met$models), "Yield") && rv$met$descriptive$Trait == "Yield" && grepl("วิเคราะห์ Yield หลายสถานที่", met_thai(rv$met)), "two-stage: results name the trait")
   check(grepl("สองขั้นตอน", html(output$met_results)), "two-stage fixed: results and Thai summary render (no GxE test)")
   session$setInputs(met_pw_type = "Tukey", met_pw_alpha = "0.05", met_pw_all = TRUE); go("go_met_pw")
   check(grepl("Tukey comparisons", html(output$met_pw_out)), "two-stage: Tukey comparison")

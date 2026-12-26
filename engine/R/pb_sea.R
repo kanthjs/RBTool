@@ -167,6 +167,6 @@ pb_stage1 <- function(data, trait, geno, design = "RCB", block, column = NULL, r
   own <- do.call(rbind, own)
   out$VarMean <- own$VarMean[match(paste(out$Env, out$Genotype, sep = "\r"), paste(own$Env, own$Genotype, sep = "\r"))]
   out <- out[order(out$Env, out$Genotype), ]
-  attr(out, "missing") <- r$missing
+  attr(out, "missing") <- r$missing; attr(out, "trait") <- trait   # the column of the means is called Mean
   out
 }

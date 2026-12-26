@@ -88,7 +88,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
 # represent the other sites any better. "gxe" uses the column `own_var` when the table has it, SE^2 otherwise.
 pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVariance", reps = "Reps", geno = "Genotype", env = "Env",
                          weight = c("none", "stderr", "gxe"), random = FALSE, own_var = "VarMean") {
-  weight <- match.arg(weight)
+  weight <- match.arg(weight); tr <- attr(stage1, "trait") %||% mean   # the name of the trait, when pb_stage1 made the table
   has_own <- !pb_empty(own_var) && own_var %in% names(stage1)
   need_se <- weight == "stderr" || (weight == "gxe" && !has_own)
   if (need_se && pb_empty(se)) stop("The weights need the SE column of the stage-1 means.", call. = FALSE)
@@ -124,13 +124,14 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
   if (weight == "gxe") vc <- rbind(vc[vc$Group != "Residual", ], data.frame(Group = c(paste0(geno, ":", env), "Stage-1 means (average)"),
                                                                             Variance = c(gx$s2ge, base::mean(gx$v)), SD = sqrt(c(gx$s2ge, base::mean(gx$v)))))
   em <- stats::aggregate(d[[mean]], list(Environment = d[[env]]), base::mean); names(em)[2] <- "Mean"
-  res <- list(info = data.frame(Trait = mean, `N read` = n_read, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
+  res <- list(info = data.frame(Trait = tr, `N read` = n_read, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
                                 `Reps (harmonic mean over environments)` = num_rep, `Pooled error variance` = pooled_err,
                                 Weight = switch(weight, none = "none", stderr = "1/SE^2", gxe = "1/(GxE variance + variance of the mean)"), Heritability = h2, check.names = FALSE),
-              varcomp = cbind(Trait = mean, vc), lrt = if (!is.null(lr)) cbind(Trait = mean, lr), geno = cbind(Trait = mean, gm),
-              env = cbind(Trait = mean, em), genoenv = NULL, diag = pb_diag_frame(m, mean),
-              models = if (!random) stats::setNames(list(m), mean), formulas = gsub("`", "", f1), random = random, method = "two-stage",
+              varcomp = cbind(Trait = tr, vc), lrt = if (!is.null(lr)) cbind(Trait = tr, lr), geno = cbind(Trait = tr, gm),
+              env = cbind(Trait = tr, em), genoenv = NULL, diag = pb_diag_frame(m, tr),
+              models = if (!random) stats::setNames(list(m), tr), formulas = gsub("`", "", f1), random = random, method = "two-stage",
               descriptive = pb_descriptive(stage1, mean))
+  res$descriptive$Trait <- tr
   res$missing <- c(attr(stage1, "missing"), pb_missing_notes(res$info))   # stage 1: per environment, as PBTools
   res
 }
