@@ -80,3 +80,36 @@ test_that("one-stage heritability equals metan's entry-mean heritability", {
     expect_equal(o$info$Heritability, w$Values[w$Parameters == "h2mg"], tolerance = 0.01)
   }
 })
+
+test_that("two-stage weights with the GxE variance", {
+  s1 <- pb_stage1(rcb, "Yield", "Genotype", "RCB", "Block", env = "Env")
+  expect_equal(s1$VarMean, s1$ErrorVariance / s1$Reps, tolerance = 1e-6)      # complete blocks
+  part <- function(x, g) x$varcomp$Variance[x$varcomp$Group == g]
+  e <- pb_two_stage(s1, weight = "gxe"); o <- pb_one_stage(rcb, "Yield", "Genotype", "Env", "RCB", "Block")
+  s2ge <- part(e, "Genotype:Env"); expect_equal(s2ge, part(o, "Genotype:Env"), tolerance = 0.02)
+  expect_equal(e$geno$Genotype[which.max(e$geno$Mean)], "GEN14")              # as one-stage; GEN10 with 1 / SE^2
+  # environments fixed or random give the same genotype means in balanced data: check with weighted least squares
+  w <- 1 / (s2ge + s1$VarMean); m <- lm(Mean ~ Env + Genotype, s1, weights = w); b <- c(0, coef(m)[grep("^Genotype", names(coef(m)))])
+  expect_equal(e$geno$Mean - e$geno$Mean[1], unname(b), tolerance = 1e-4)
+  expect_equal(summary(m)$sigma^2, 1, tolerance = 1e-3)                       # the residual variance is what the weights say
+  r <- pb_two_stage(s1, weight = "gxe", random = TRUE)
+  expect_equal(r$info$Heritability, part(r, "Genotype") / (part(r, "Genotype") + part(r, "Genotype:Env") / 11 + r$info$`Pooled error variance` / 33), tolerance = 1e-6)
+
+  # equal precision everywhere: as without weights; no GxE: weights by precision alone; a site without error: finite
+  q <- s1; q$VarMean <- 30000
+  expect_equal(pb_two_stage(q, weight = "gxe")$geno$Mean, pb_two_stage(q)$geno$Mean, tolerance = 1e-6)
+  set.seed(4); z <- s1; z$Mean <- rep(rnorm(15, 0, 300), 11) + rnorm(165, 0, 0.5 * sqrt(z$VarMean)); z$SE <- sqrt(z$VarMean)
+  x <- pb_two_stage(z, weight = "gxe"); expect_equal(part(x, "Genotype:Env"), 0)
+  expect_equal(x$geno$Mean, pb_two_stage(z, weight = "stderr")$geno$Mean, tolerance = 1e-3)
+  q <- s1; q$VarMean[q$Env == "E1"] <- 0; expect_true(all(is.finite(pb_two_stage(q, weight = "gxe")$geno$Mean)))
+  # a table without VarMean (from another program) uses SE^2; missing variances give a plain message
+  q <- s1; q$VarMean <- NULL; expect_equal(pb_two_stage(q, weight = "gxe")$geno$Mean, e$geno$Mean, tolerance = 0.02)
+  q <- s1; q$VarMean[3] <- NA; expect_error(pb_two_stage(q, weight = "gxe"), "Use no weights", fixed = TRUE)
+})
+
+test_that("a genotype with missing plots has a larger variance of its stage-1 mean", {
+  d <- rcb; d$Yield[d$Env == "E1" & d$Genotype == "GEN2" & d$Block != 1] <- NA
+  s1 <- pb_stage1(d, "Yield", "Genotype", "RCB", "Block", env = "Env"); e1 <- s1[s1$Env == "E1", ]
+  expect_equal(e1$Genotype[which.max(e1$VarMean)], "GEN2"); expect_gt(max(e1$VarMean) / median(e1$VarMean), 2)
+  expect_silent(x <- pb_two_stage(s1, weight = "gxe")); expect_equal(nrow(x$geno), 15)
+})

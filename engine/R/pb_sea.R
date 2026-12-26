@@ -158,6 +158,14 @@ pb_stage1 <- function(data, trait, geno, design = "RCB", block, column = NULL, r
   s <- r$summary[, c("Environment", "Error variance", "Reps")]
   out <- merge(r$means[, c("Environment", "Genotype", "Mean", "SE")], s, by = "Environment")
   names(out) <- c("Env", "Genotype", "Mean", "SE", "ErrorVariance", "Reps")
+  # Variance of each mean without the part that all genotypes of the site share (the blocks), which goes into the site
+  # effect of stage 2: error variance / replicates in a complete RCBD, larger for a genotype with missing plots
+  own <- lapply(unique(out$Env), function(e) {
+    m <- r$models[[paste(trait, "|", e)]]; emm <- emmeans::emmeans(m, geno, lmer.df = "asymptotic"); V <- as.matrix(stats::vcov(emm))
+    data.frame(Env = e, Genotype = as.character(as.data.frame(emm)[[geno]]), VarMean = diag(V) - mean(V[upper.tri(V)]))
+  })
+  own <- do.call(rbind, own)
+  out$VarMean <- own$VarMean[match(paste(out$Env, out$Genotype, sep = "\r"), paste(own$Env, own$Genotype, sep = "\r"))]
   out <- out[order(out$Env, out$Genotype), ]
   attr(out, "missing") <- r$missing
   out

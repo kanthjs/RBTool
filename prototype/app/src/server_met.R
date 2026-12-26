@@ -58,10 +58,13 @@ output$met_results <- renderUI({
     if (length(rv$met_check$problems)) check_box(rv$met_check),
     missing_box(r$missing),
     if (identical(r$info$Weight[1], "1/SE^2")) note_box("With weights 1/SE², the variance components and SE follow lme4 1.x; PBTools 1.1 (old lme4) printed them on another scale. The means agree. See the Methods page."),
+    if (identical(r$info$Weight[1], "1/SE^2")) div(class = "alert alert-warning small", lang = "th", icon("triangle-exclamation"),
+      strong(" ระวังการจัดอันดับพันธุ์: "),
+      "น้ำหนัก 1/SE² ไม่คิดความแปรปรวนของ G×E สถานที่ที่แม่นยำเพียงแห่งสองแห่งจึงอาจกำหนดอันดับเกือบทั้งหมด ใช้เพื่อเทียบกับ PBTools ถ้าใช้คัดเลือกพันธุ์ ให้เลือกน้ำหนักแบบ GxE variance + error of the mean"),
     if (identical(r$info$Weight[1], "1/SE^2") && isTRUE(r$random)) div(class = "alert alert-warning small", lang = "th", icon("triangle-exclamation"),
       strong(" ไม่ควรใช้ค่าอัตราพันธุกรรม (H²) ของการวิเคราะห์นี้: "),
       "two-stage แบบถ่วงน้ำหนัก 1/SE² กำหนดความแปรปรวนของ G×E เป็น 1 ตามที่ PBTools ทำ ค่า H² จึงขึ้นกับหน่วยของข้อมูล (เช่น kg/ha ให้ H² เกือบ 1) ",
-      "ค่า BLUP และการจัดอันดับพันธุ์ใช้ได้ตามปกติ ถ้าต้องการ H² ใช้ one-stage หรือ two-stage แบบไม่ถ่วงน้ำหนัก"),
+      "ถ้าต้องการ H² ใช้ one-stage หรือ two-stage ที่ใช้น้ำหนักแบบอื่น"),
     result_card("สรุปผล (ภาษาไทย)", p(lang = "th", met_thai(r)), copy = "cp_met_th", copy_label = "คัดลอก"),
     result_card("Descriptive statistics", html_table(fmt_df(r$descriptive)), copy = "cp_met_desc",
       p(class = "text-muted small mb-0", if (r$method %in% c("one-stage", "combined ANOVA")) "Plot data of all environments together, as PBTools (DescriptiveStatistics)."
@@ -148,7 +151,7 @@ met_anova_thai <- function(r) {
                    gl, sig(pg), gl, el, sig(pge)),
            if (pge < 0.05) " จึงควรดูผลรายสถานที่ หรือวิเคราะห์เสถียรภาพ (เมนู GxE & stability)" else "",
            sprintf(" CV = %.1f%%; LSD (5%%) ของค่าเฉลี่ย %s = %s; %s ที่มีค่าเฉลี่ยรวมสูงสุดคือ %s (%s)", ii$`CV (%)`, gl, fmt_n(ii$`LSD (5%)`), gl, g$Genotype[which.max(g$Mean)], fmt_n(max(g$Mean))),
-           if (bb$P < 0.05) sprintf(" ข้อควรระวัง: ความแปรปรวนของความคลาดเคลื่อนแต่ละ %s ไม่เท่ากัน (Bartlett p %s, MS ใหญ่สุด/เล็กสุด = %.1f) การรวมข้อมูลด้วย ANOVA จึงอาจไม่เหมาะสม ควรพิจารณาวิธี one-stage หรือ two-stage แบบถ่วงน้ำหนัก",
+           if (bb$P < 0.05) sprintf(" ข้อควรระวัง: ความแปรปรวนของความคลาดเคลื่อนแต่ละ %s ไม่เท่ากัน (Bartlett p %s, MS ใหญ่สุด/เล็กสุด = %.1f) การรวมข้อมูลด้วย ANOVA จึงอาจไม่เหมาะสม ควรพิจารณา Mixed model แบบ two-stage ที่ใช้น้ำหนัก GxE variance + error of the mean",
                                     el, if (bb$P < 0.0001) "< 0.0001" else sprintf("= %.4f", bb$P), bb$`Largest / smallest error MS`)
            else sprintf(" ความแปรปรวนของความคลาดเคลื่อนแต่ละ %s ไม่แตกต่างกัน (Bartlett test) จึงรวมข้อมูลวิเคราะห์ได้", el))
   }, ""), collapse = " ")

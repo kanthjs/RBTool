@@ -10,6 +10,8 @@ method_refs <- c(
   "Shapiro SS, Wilk MB (1965). An analysis of variance test for normality (complete samples). Biometrika 52(3-4): 591-611. https://doi.org/10.1093/biomet/52.3-4.591",
   "Cullis BR, Smith AB, Coombes NE (2006). On the design of early generation variety trials with correlated data. Journal of Agricultural, Biological, and Environmental Statistics 11(4): 381-393. https://doi.org/10.1198/108571106X154443",
   "Smith A, Cullis B, Gilmour A (2001). The analysis of crop variety evaluation data in Australia. Australian & New Zealand Journal of Statistics 43(2): 129-145. https://doi.org/10.1111/1467-842X.00163",
+  "Möhring J, Piepho HP (2009). Comparison of weighting in two-stage analysis of plant breeding trials. Crop Science 49(6): 1977-1988. https://doi.org/10.2135/cropsci2009.02.0083",
+  "Paule RC, Mandel J (1982). Consensus values and weighting factors. Journal of Research of the National Bureau of Standards 87(5): 377-385. https://doi.org/10.6028/jres.087.022",
   "Tukey JW (1949). Comparing individual means in the analysis of variance. Biometrics 5(2): 99-114. https://doi.org/10.2307/3001913",
   "Dunnett CW (1955). A multiple comparison procedure for comparing several treatments with a control. Journal of the American Statistical Association 50(272): 1096-1121. https://doi.org/10.1080/01621459.1955.10501294",
   "Duncan DB (1955). Multiple range and multiple F tests. Biometrics 11(1): 1-42. https://doi.org/10.2307/3001478",
@@ -268,7 +270,7 @@ method_topics <- list(
       "ก่อนรวมข้อมูล ตรวจความเท่ากันของความแปรปรวนของความคลาดเคลื่อนของแต่ละสถานที่ด้วย Bartlett's test (",
       code("bartlett.test()"),
       "; Bartlett, 1937) และอัตราส่วน MS ใหญ่สุด/เล็กสุด ",
-      "ถ้าไม่เท่ากัน (Bartlett มีนัยสำคัญ หรืออัตราส่วนเกินประมาณ 3) การรวมด้วย ANOVA อาจไม่เหมาะสม ควรใช้ one-stage หรือ two-stage แบบถ่วงน้ำหนัก แทน"
+      "ถ้าไม่เท่ากัน (Bartlett มีนัยสำคัญ หรืออัตราส่วนเกินประมาณ 3) การรวมด้วย ANOVA อาจไม่เหมาะสม ควรใช้ two-stage ที่ใช้น้ำหนักแบบรวมความแปรปรวน G×E แทน"
     )
   ),
   method_topic(
@@ -302,7 +304,7 @@ method_topics <- list(
     "Two-stage (mixed model)",
     "met",
     software = c("lme4::lmer()", "emmeans::emmeans()"),
-    refs = c("International Rice", "Smith A"),
+    refs = c("International Rice", "Smith A", "Möhring J", "Paule RC"),
     p(
       "การวิเคราะห์ข้อมูลหลายสถานที่แบบสองขั้นตอน (Two-stage analysis) เหมาะสำหรับกรณีที่มีสถานที่ทดลองจำนวนมาก หรือความแม่นยำของแต่ละสถานที่ต่างกันมาก ผ่านฟังก์ชัน Engine ",
       code("pb_two_stage()")
@@ -311,7 +313,9 @@ method_topics <- list(
       strong("ฟังก์ชันและขั้นตอนการวิเคราะห์: "),
       tags$ul(
         tags$li(strong("ขั้นที่ 1 (Single-site BLUEs): "), "วิเคราะห์ข้อมูลทีละสถานที่ด้วย ", code("lme4::lmer()"), " โดยกำหนดพันธุ์เป็น Fixed effect เพื่อสกัดค่าเฉลี่ยปรับแล้ว (BLUE) และ Standard Error (SE) ผ่านฟังก์ชัน Engine ", code("pb_stage1()")),
-        tags$li(strong("ขั้นที่ 2 (Combined Stage-2 Model): "), "นำค่าเฉลี่ยจากขั้นที่ 1 มารวมกันในโมเดลผสมด้วย ", code("lme4::lmer(Mean ~ Geno + (1|Env), weights = 1/SE^2)"), " เพื่อให้สถานที่ที่มีความแม่นยำสูง (SE ต่ำ) มีน้ำหนักในการประเมินมากกว่า (Smith et al., 2001)")
+        tags$li(strong("ขั้นที่ 2 (Combined Stage-2 Model): "), "นำค่าเฉลี่ยจากขั้นที่ 1 มารวมกันในโมเดลผสมด้วย ", code("lme4::lmer(Mean ~ Geno + (1|Env), weights = w)")),
+        tags$li(strong("น้ำหนักแบบที่แนะนำ: "), "w = 1 / (σ²ge + v) โดย v คือความแปรปรวนของค่าเฉลี่ยพันธุ์จากขั้นที่ 1 (ไม่รวมส่วนของบล็อกที่ทุกพันธุ์ในสถานที่นั้นมีร่วมกัน) และ σ²ge ประมาณจากข้อมูลด้วยวิธีของ Paule & Mandel (1982) คือหาค่าที่ทำให้ความแปรปรวนที่เหลือของโมเดลตรงกับที่น้ำหนักระบุ เมื่อ G×E สูง ทุกสถานที่มีน้ำหนักใกล้กัน เมื่อไม่มี G×E จะเท่ากับถ่วงด้วยความแม่นยำล้วน"),
+        tags$li(strong("น้ำหนัก 1/SE²: "), "แบบของ PBTools ไม่คิด σ²ge จึงให้สถานที่ที่แม่นยำที่สุดมีน้ำหนักมากเกินไปเมื่อมี G×E เก็บไว้เพื่อเทียบกับ PBTools; การเปรียบเทียบวิธีถ่วงน้ำหนักดู Möhring & Piepho (2009)")
       )
     )
   ),

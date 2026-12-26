@@ -82,14 +82,19 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
   res
 }
 
-# Two-stage: `stage1` has one row per genotype and environment (e.g. from pb_stage1)
+# Two-stage: `stage1` has one row per genotype and environment (e.g. from pb_stage1).
+# weight: "none"; "stderr" = 1 / SE^2, as PBTools; "gxe" = 1 / (s2ge + variance of the stage-1 mean). The residual of
+# stage 2 holds the GxE effect too, so with 1 / SE^2 a few precise sites get nearly all the weight although they do not
+# represent the other sites any better. "gxe" uses the column `own_var` when the table has it, SE^2 otherwise.
 pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVariance", reps = "Reps", geno = "Genotype", env = "Env",
-                         weight = c("none", "stderr"), random = FALSE) {
+                         weight = c("none", "stderr", "gxe"), random = FALSE, own_var = "VarMean") {
   weight <- match.arg(weight)
-  if (weight == "stderr" && pb_empty(se)) stop("Weighting by 1/SE^2 needs the SE column.", call. = FALSE)
-  pb_check_cols(stage1, mean, if (weight == "stderr") se, error_var, reps, geno, env)
+  has_own <- !pb_empty(own_var) && own_var %in% names(stage1)
+  need_se <- weight == "stderr" || (weight == "gxe" && !has_own)
+  if (need_se && pb_empty(se)) stop("The weights need the SE column of the stage-1 means.", call. = FALSE)
+  pb_check_cols(stage1, mean, if (need_se) se, error_var, reps, geno, env)
   d <- as.data.frame(stage1); n_read <- nrow(d)
-  for (v in c(mean, error_var, reps, if (weight == "stderr") se)) d[[v]] <- pb_num(d[[v]])
+  for (v in c(mean, error_var, reps, if (need_se) se, if (weight == "gxe" && has_own) own_var)) d[[v]] <- pb_num(d[[v]])
   d <- d[!is.na(d[[mean]]), , drop = FALSE]
   d[[geno]] <- pb_factor(d[[geno]]); d[[env]] <- pb_factor(d[[env]])
   if (nlevels(d[[env]]) < 2) stop("The two-stage analysis needs at least two environments.", call. = FALSE)
@@ -97,6 +102,8 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
   g <- sprintf("`%s`", geno); E <- sprintf("(1|`%s`)", env); y <- sprintf("`%s`", mean)
   gt <- if (random) sprintf("(1|%s)", g) else g
   f1 <- paste(y, "~ 1 +", gt, "+", E)
+  gx <- if (weight == "gxe") pb_gxe_weights(f1, d, if (has_own) d[[own_var]] else d[[se]]^2)
+  if (weight == "gxe") w <- gx$w
   m <- pb_fit(f1, d, weights = w)
   vc <- pb_varcomp(m)
   n_env <- nlevels(d[[env]])
@@ -108,21 +115,41 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
     lr <- rbind(pb_lrt(pb_fit(paste(y, "~ 1 +", E), d, weights = w), m, label = "Genotype"),
                 pb_lrt(pb_fit(paste(y, "~ 1 +", gt), d, weights = w), m, label = "Environment"))
     s2g <- vc$Variance[vc$Group == geno]
-    s2ge <- if (weight == "none") vc$Variance[vc$Group == "Residual"] - pooled_err else 1   # as PBTools
+    s2ge <- switch(weight, none = vc$Variance[vc$Group == "Residual"] - pooled_err, stderr = 1, gxe = gx$s2ge)   # none, stderr: as PBTools
     s2ge <- max(s2ge, 0)   # PBTools sets a negative GxE variance to 0
     h2 <- s2g / (s2g + s2ge / n_env + pooled_err / (num_rep * n_env))
     gm <- pb_blup(m, geno)
   } else gm <- pb_blue(m, geno)
+  # the residual is split into its two parts, the estimated GxE variance and the known variance of the stage-1 means
+  if (weight == "gxe") vc <- rbind(vc[vc$Group != "Residual", ], data.frame(Group = c(paste0(geno, ":", env), "Stage-1 means (average)"),
+                                                                            Variance = c(gx$s2ge, base::mean(gx$v)), SD = sqrt(c(gx$s2ge, base::mean(gx$v)))))
   em <- stats::aggregate(d[[mean]], list(Environment = d[[env]]), base::mean); names(em)[2] <- "Mean"
   res <- list(info = data.frame(Trait = mean, `N read` = n_read, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
                                 `Reps (harmonic mean over environments)` = num_rep, `Pooled error variance` = pooled_err,
-                                Weight = if (weight == "stderr") "1/SE^2" else "none", Heritability = h2, check.names = FALSE),
+                                Weight = switch(weight, none = "none", stderr = "1/SE^2", gxe = "1/(GxE variance + variance of the mean)"), Heritability = h2, check.names = FALSE),
               varcomp = cbind(Trait = mean, vc), lrt = if (!is.null(lr)) cbind(Trait = mean, lr), geno = cbind(Trait = mean, gm),
               env = cbind(Trait = mean, em), genoenv = NULL, diag = pb_diag_frame(m, mean),
               models = if (!random) stats::setNames(list(m), mean), formulas = gsub("`", "", f1), random = random, method = "two-stage",
               descriptive = pb_descriptive(stage1, mean))
   res$missing <- c(attr(stage1, "missing"), pb_missing_notes(res$info))   # stage 1: per environment, as PBTools
   res
+}
+
+# Weights 1 / (s2ge + v), v the known variances of the stage-1 means. s2ge is the value at which the residual variance of
+# the weighted model is what the weights say it is (the estimator of Paule and Mandel 1982 for a random effect with known
+# error variances, here with the REML residual of the stage-2 mixed model); 0 when the means vary less than v alone.
+pb_gxe_weights <- function(formula, d, v) {
+  if (anyNA(v) || any(v < 0)) stop("The variances of the stage-1 means have missing or negative values, so the weights cannot be computed. Use no weights.", call. = FALSE)
+  s2 <- stats::sigma(pb_fit(formula, d))^2
+  v <- pmax(v, 1e-6 * s2)                       # a site without any error would get infinite weight
+  wt <- function(s) { x <- 1 / (s + v); x / base::mean(x) }          # mean 1 keeps lme4 on the scale of the data
+  excess <- function(s) stats::sigma(pb_fit(formula, d, weights = wt(s)))^2 * base::mean(1 / (s + v)) - 1
+  s2ge <- 0
+  if (excess(0) > 0) {
+    up <- 2 * s2; while (excess(up) > 0 && up < 1e3 * s2) up <- 2 * up
+    s2ge <- stats::uniroot(excess, c(0, up), tol = 1e-5 * s2)$root
+  }
+  list(w = wt(s2ge), s2ge = s2ge, v = v)
 }
 
 # Combined analysis of variance across environments (fixed-effect linear model, as in Gomez & Gomez 1984), RCBD in
