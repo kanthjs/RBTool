@@ -90,3 +90,17 @@ test_that("one-stage keeps a site without replication when another one is replic
   expect_equal(r$info$`N used`, 60); expect_equal(nrow(r$geno), 15)
   expect_error(pb_combined_anova(d, "Yield", "Genotype", "Env", "Block"), "in environment E1", fixed = TRUE)
 })
+
+test_that("genotype codes in a csv file are kept as typed", {
+  f <- tempfile(fileext = ".csv")
+  writeLines(c("Gen,Y", "001,1", "01,2", "1.1,3", "1.10,4"), f)
+  expect_equal(as.character(pb_read_table(f)$Gen), c("001", "01", "1.1", "1.10"))
+  rd <- function(...) { writeLines(c("Gen,Y", ...), f); pb_read_table(f) }
+  expect_equal(rd("1E2,1", "100,2")$Gen, c("1E2", "100"))
+  expect_equal(rd("T,1", "F,2")$Gen, c("T", "F"))                       # not TRUE / FALSE
+  expect_equal(as.character(rd("3000000000,1", "100000,2")$Gen), c("3000000000", "100000"))
+  # plain numbers are still numbers, and a trait typed with fixed decimals gives the same analysis as text
+  d <- rd("1,5.2", "2,5.25"); expect_type(d$Gen, "integer"); expect_type(d$Y, "double")
+  txt <- rcb; txt$Yield <- sprintf("%.3f", txt$Yield); num <- txt; num$Yield <- as.numeric(num$Yield)
+  expect_equal(pb_sea_anova(txt, "Yield", "Genotype", "Block", env = "Env")$anova, pb_sea_anova(num, "Yield", "Genotype", "Block", env = "Env")$anova)
+})

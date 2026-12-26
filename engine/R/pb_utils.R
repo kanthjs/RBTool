@@ -84,7 +84,7 @@ pb_read_table <- function(path, name = path) {
     if (!is.na(n[1]) && max(n, na.rm = TRUE) > n[1]) x[1] <- paste0(x[1], strrep(sep, max(n, na.rm = TRUE) - n[1]))
     d <- utils::read.table(text = x, sep = sep, header = TRUE, quote = "\"", fill = TRUE, comment.char = "", check.names = FALSE,
                            na.strings = pb_na_strings, strip.white = TRUE, blank.lines.skip = FALSE,
-                           stringsAsFactors = FALSE, row.names = NULL)
+                           colClasses = "character", row.names = NULL)
   }
   pb_tidy_table(d, decimal_comma = identical(sep, ";"), above = above)
 }
@@ -132,12 +132,19 @@ pb_tidy_table <- function(d, decimal_comma = FALSE, above = 0L) {
   for (j in seq_along(d)) if (is.character(d[[j]])) {
     v <- trimws(d[[j]]); ok <- !is.na(v)
     hit <- ok & grepl(if (decimal_comma) "^-?[0-9]+,[0-9]+$" else "^-?[0-9]{1,3}(,[0-9]{3})+([.][0-9]+)?$", v)
-    if (!any(hit)) next
-    v[hit] <- if (decimal_comma) sub(",", ".", v[hit], fixed = TRUE) else gsub(",", "", v[hit], fixed = TRUE)
-    num <- !is.na(pb_num(v[ok]))
-    if (mean(num) > 0.8) d[[j]] <- if (all(num)) pb_num(v) else v
+    if (any(hit)) v[hit] <- if (decimal_comma) sub(",", ".", v[hit], fixed = TRUE) else gsub(",", "", v[hit], fixed = TRUE)
+    if (any(ok) && mean(!is.na(pb_num(v[ok]))) > 0.8) d[[j]] <- pb_as_typed(v)
   }
   d
+}
+
+# A column of numbers as numbers, but only when every cell reads the same afterwards. Otherwise it stays text, because it
+# may hold genotype codes: 001 would become 1, 1E2 would become 100, and 1.1 and 1.10 would become one genotype. The
+# analyses read the numbers of a trait from text as well (pb_num).
+pb_as_typed <- function(v) {
+  x <- utils::type.convert(v, as.is = TRUE, na.strings = character())
+  ok <- !is.na(v)
+  if (is.numeric(x) && all(!is.na(x[ok])) && all(as.character(x[ok]) == v[ok])) x else v
 }
 
 # Descriptive statistics of a trait, as PBTools DescriptiveStatistics() with the statistics its analysis dialogs ask

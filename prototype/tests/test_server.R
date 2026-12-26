@@ -111,6 +111,8 @@ testServer(app, {
   check(grepl("Bartlett", html(output$met_results)) && grepl("Combined analysis of variance", html(output$met_results)), "combined ANOVA: tables shown")
   go("go_met_pw", met_pw_type = "Tukey", met_pw_alpha = "0.05", met_pw_exact = FALSE)
   check(!is.null(met_pw()$letters), "combined ANOVA: Tukey letters")
+  go("go_met_pw", met_geno = "Block"); check(nrow(met_pw()$letters) == 15, "combined ANOVA: Compare means uses the genotype column of the run")
+  session$setInputs(met_geno = "Genotype")
   go("go_met_pw", met_pw_type = "DMRT"); check(abs(sea <- met_pw()$stats$`Error mean square` - 2088951.79 / 3) < 1, "combined ANOVA: DMRT with the GxE mean square")
   session$setInputs(met_pw_type = "Tukey")
   check(grepl("Gomez", doc_text(output$dl_met_doc)), "combined ANOVA: Word report")
@@ -243,6 +245,12 @@ testServer(app, {
   check(grepl("ไม่พบปัญหา", html(output$sea_check)), "data check: clean data")
   go("go_sea_pw", sea_pw_type = "Tukey", sea_pw_alpha = "0.05", sea_pw_exact = FALSE, sea_pw_all = TRUE)
   check(setequal(sea_pw()$letters$Genotype, sprintf("IR-%d", 1:4)) && all(sea_pw()$table$`Genotype i` %in% sprintf("IR-%d", 1:4)), "Tukey: genotype names with a hyphen")
+  # ---- a corrected file of the same name, and the genotype picker changed after the run ----
+  go("go_sea_pw", sea_geno = "ซ้ำ"); check(is.null(sea_pw()$err) && setequal(sea_pw()$letters$Genotype, sprintf("IR-%d", 1:4)), "Compare means uses the genotype column of the run, not the picker")
+  session$setInputs(sea_geno = "พันธุ์"); check(!grepl("การตั้งค่าเปลี่ยนไป|settings have changed", html(output$sea_msg)), "same settings and file: results are current")
+  session$setInputs(sea_file = up(tx)); check(!grepl("การตั้งค่าเปลี่ยนไป|settings have changed", html(output$sea_msg)), "the same file uploaded again: results are current")
+  session$setInputs(sea_file = up(sub("IR-1,5", "IR-1,6", tx))); check(grepl("การตั้งค่าเปลี่ยนไป|settings have changed", html(output$sea_msg)), "a corrected file of the same name: results are flagged")
+  check(!grepl("md5", doc_text(output$dl_sea_doc)), "Word report: no checksum in the settings"); session$setInputs(sea_file = up(tx))
   # ---- Thai text in plots ----
   check(thai_font %in% systemfonts::registry_fonts()$family, "plots: the bundled Thai font is registered")
   fam <- function(g) c(g$theme$text$family, unlist(lapply(g$layers, function(l) l$aes_params$family)))

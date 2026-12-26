@@ -32,12 +32,12 @@ check_server <- function(p, dat, block = "block", complete = "no") {
 }
 
 # Inputs of a screen that change its results; once they differ from the values of the last run, the results are greyed
-# out (stale_js) and a note offers to run again
+# out (stale_js) and a note offers to run again. The checksum tells a corrected file from the old one of the same name.
 settings_of <- function(p, extra = character()) {
   ids <- c(grep(paste0("^", p, "_"), names(input), value = TRUE), extra)
   ids <- sort(ids[!grepl("_pw|_plot|_diag|_tabs|_file$|_dim$|_fmt$|_dpi$|_w$|_h$|_scale$|_err$", ids)])
   f <- input[[paste0(p, "_file")]]
-  c(stats::setNames(lapply(ids, function(i) input[[i]]), ids), list(file = if (!is.null(f)) f$name))
+  c(stats::setNames(lapply(ids, function(i) input[[i]]), ids), list(file = if (!is.null(f)) structure(f$name, md5 = unname(tools::md5sum(f$datapath)))))
 }
 track_stale <- function(p, rv_name, extra = character()) {
   observe({
@@ -117,7 +117,7 @@ pw_server <- function(p, res_fn, geno_fn) {
       picker,
       if (length(x$warning)) note_box(paste(x$warning, collapse = "; ")),
       if (!is.null(x$letters)) result_card("Letter groups (Tukey)", html_table(fmt_df(pick(x$letters))),
-        p(class = "text-muted small mb-0", "Genotypes sharing a letter do not differ significantly at the chosen level (multcomp::cld). PBTools does not print letters.")),
+        p(class = "text-muted small mb-0", "Genotypes sharing a letter do not differ significantly at the chosen level (multcompView::multcompLetters), sorted by mean: \"a\" is the group with the highest mean. PBTools does not print letters.")),
       result_card(sprintf("%s comparisons, simultaneous %d%% confidence intervals", x$type, round(100 * (1 - x$alpha))),
         if (!nrow(tab)) p("No pair differs significantly.") else html_table(fmt_df(tab))))
   })

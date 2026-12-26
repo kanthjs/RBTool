@@ -77,7 +77,7 @@ copy_btn("cp_sea_means", function() tsv(fmt_df(rv$sea$means)), "means")
 copy_btn("cp_sea_aov", function() tsv(fmt_df(rv$sea$anova)), "ANOVA table")
 copy_btn("cp_sea_vc", function() tsv(fmt_df(rv$sea$varcomp)), "variance components")
 
-sea_pw <- pw_server("sea", reactive(rv$sea), reactive(input$sea_geno))
+sea_pw <- pw_server("sea", reactive(rv$sea), reactive(rv$sea_set$sea_geno))   # the column of the last run, not the picker
 
 sea_keys <- reactive({ m <- rv$sea$means; req(m); unique(if (!is.null(m$Environment)) paste(m$Trait, "|", m$Environment) else m$Trait) })
 output$sea_plot_pick <- renderUI(if (length(sea_keys()) > 1) selectInput("sea_plot_key", "Trait / environment", sea_keys()))

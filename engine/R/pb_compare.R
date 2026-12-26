@@ -5,7 +5,8 @@
 #     intervals ("dunnettx" approximation); identical to the exact intervals for balanced data.
 #   method "multcomp" (as PBTools, slow): multcomp::glht single-step intervals; the critical value comes from the
 #     multivariate t distribution, computed numerically (seconds per environment with 15 genotypes).
-# Tukey also gives letter groups (multcompView::multcompLetters on the significant pairs), which PBTools does not.
+# Tukey also gives letter groups (multcompView::multcompLetters on the significant pairs), which PBTools does not;
+# sorted by mean, "a" for the highest, as LSD and DMRT.
 
 pb_pairwise <- function(models, geno, type = c("Tukey", "Dunnett"), alpha = 0.05, control = NULL, all = FALSE,
                         method = c("emmeans", "multcomp"), seed = 1) {
@@ -29,9 +30,14 @@ pb_pairwise <- function(models, geno, type = c("Tukey", "Dunnett"), alpha = 0.05
       d$Significant <- d$Lower > 0 | d$Upper < 0
       rows[[length(rows) + 1]] <- d
       if (type == "Tukey") {
-        sig <- stats::setNames(d$Significant, paste(match(d$`Genotype i`, lv), match(d$`Genotype j`, lv), sep = "-"))
+        e <- as.data.frame(suppressMessages(emmeans::emmeans(m, geno, lmer.df = "asymptotic")))
+        mn <- e$emmean[match(lv, as.character(e[[geno]]))]; o <- order(-mn)
+        # multcompLetters gives the letters in the order of the rows: highest mean first, so that it has "a"
+        sig <- matrix(FALSE, length(lv), length(lv), dimnames = list(seq_along(lv), seq_along(lv)))
+        ij <- cbind(match(d$`Genotype i`, lv[o]), match(d$`Genotype j`, lv[o]))
+        sig[ij] <- d$Significant; sig[ij[, 2:1]] <- d$Significant
         lt <- multcompView::multcompLetters(sig)$Letters
-        letters[[nm]] <- data.frame(Model = nm, Genotype = lv[as.integer(names(lt))], Group = unname(lt))
+        letters[[nm]] <- data.frame(Model = nm, Genotype = lv[o], Mean = mn[o], Group = unname(lt[as.character(seq_along(lv))]))
       }
     }
   }

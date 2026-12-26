@@ -36,7 +36,7 @@ observeEvent(input$go_met, {
 output$met_msg <- msg_ui("met", "Run multi-environment analysis")
 track_stale("met", "met")
 met_check <- check_server("met", met_dat, complete = "note")
-met_geno_col <- reactive(if (rv$met$method %in% c("one-stage", "combined ANOVA")) input$met_geno else rv$met$geno_col %||% "Genotype")
+met_geno_col <- reactive(if (rv$met$method %in% c("one-stage", "combined ANOVA")) rv$met_set$met_geno else rv$met$geno_col %||% "Genotype")
 
 met_thai <- function(r) {
   if (identical(r$method, "combined ANOVA")) return(met_anova_thai(r))
