@@ -24,6 +24,8 @@ method_refs <- c(
   "Annicchiarico P (1992). Cultivar adaptation and recommendation from alfalfa trials in Northern Italy. Journal of Genetics and Breeding 46: 269-278.",
   "Purchase JL, Hatting H, van Deventer CS (2000). Genotype x environment interaction of winter wheat (Triticum aestivum L.) in South Africa: II. Stability analysis of yield performance. South African Journal of Plant and Soil 17(3): 101-107. https://doi.org/10.1080/02571862.2000.10634878",
   "Gauch HG (1992). Statistical analysis of regional yield trials: AMMI analysis of factorial designs. Elsevier, Amsterdam.",
+  "Cornelius PL (1993). Statistical tests and retention of terms in the additive main effects and multiplicative interaction model for cultivar trials. Crop Science 33(6): 1186-1193. https://doi.org/10.2135/cropsci1993.0011183X003300060016x",
+  "Piepho HP (1995). Robustness of statistical tests for multiplicative terms in the additive main effects and multiplicative interaction model for cultivar trials. Theoretical and Applied Genetics 90(3-4): 438-443. https://doi.org/10.1007/BF00221987",
   "Yan W, Kang MS (2003). GGE biplot analysis: a graphical tool for breeders, geneticists, and agronomists. CRC Press, Boca Raton.",
   "Olivoto T, Lucio AD, da Silva JAG, Marchioro VS, de Souza VQ, Jost E (2019a). Mean performance and stability in multi-environment trials I: Combining features of AMMI and BLUP techniques. Agronomy Journal 111(6): 2949-2960. https://doi.org/10.2134/agronj2019.03.0220",
   "Olivoto T, Lucio AD, da Silva JAG, Sari BG, Diel MI (2019b). Mean performance and stability in multi-environment trials II: Selection based on multiple traits. Agronomy Journal 111(6): 2961-2969. https://doi.org/10.2134/agronj2019.03.0221",
@@ -75,9 +77,10 @@ software_uses <- list(
     fun = c(
       "ge_reg()",
       "Shukla()",
-      "ge_stats()",
+      "ecovalence()",
+      "Annicchiarico()",
+      "superiority()",
       "performs_ammi()",
-      "ammi_indexes()",
       "gge()",
       "waasb()",
       "mtsi()",
@@ -416,12 +419,12 @@ method_topics <- list(
     "stab_stats",
     "ดัชนีเสถียรภาพหลายแบบ",
     "gxe",
-    software = c("metan::ge_stats()"),
+    software = c("metan::ecovalence()", "metan::Shukla()", "metan::ge_reg()", "metan::Annicchiarico()", "metan::superiority()", "metan::performs_ammi()", "metan::waasb()"),
     refs = c("Wricke G", "Lin CS", "Annicchiarico P", "Purchase JL"),
     p(
-      "ใช้ฟังก์ชัน  ",
-      code("ge_stats()"),
-      " เพื่อคำนวณดัชนีเสถียรภาพหลายแบบในตารางเดียว ได้แก่ ecovalence ของ Wricke (1962), ความแปรปรวนเสถียรภาพของ Shukla, วิธี Eberhart-Russell, ดัชนีความเชื่อมั่นของ Annicchiarico (1992), superiority ของ Lin & Binns (1988), ",
+      "ใช้ฟังก์ชัน ",
+      code("pb_stability_stats()"),
+      " ซึ่งเรียกฟังก์ชันของ metan ทีละดัชนี เพื่อคำนวณดัชนีเสถียรภาพหลายแบบในตารางเดียว ได้แก่ ecovalence ของ Wricke (1962), ความแปรปรวนเสถียรภาพของ Shukla, วิธี Eberhart-Russell, ดัชนีความเชื่อมั่นของ Annicchiarico (1992; ใช้ z = 1.645), superiority ของ Lin & Binns (1988), ",
       "AMMI stability value (ASV; Purchase et al., 2000) และ WAASB พร้อมทั้งลำดับของแต่ละดัชนีเพื่อช่วยในการจัดอันดับพันธุ์"
     )
   ),
@@ -431,21 +434,21 @@ method_topics <- list(
     "gxe",
     software = c(
       "metan::performs_ammi()",
-      "metan::ammi_indexes()",
       "metan::plot_scores()"
     ),
-    refs = c("Gauch HG", "Purchase JL"),
+    refs = c("Gauch HG", "Cornelius PL", "Piepho HP (1995)", "Purchase JL"),
     p(
       "วิเคราะห์ Additive Main Effects and Multiplicative Interaction (AMMI) เพื่อแยกองค์ประกอบของปฏิสัมพันธ์ G×E ด้วยวิธี Singular Value Decomposition (SVD) ผ่านฟังก์ชัน Engine ",
       code("pb_ammi()"),
       " โดยใช้ ",
       code("metan::performs_ammi()"),
-      " (Gauch, 1992) ทดสอบนัยสำคัญของแต่ละ Principal Component (PC) ด้วย F-test และแสดงผลผ่าน Biplot: "
+      " (Gauch, 1992) ทดสอบ Principal Component (PC) แต่ละตัวด้วย F_R test และแสดงผลผ่าน Biplot: "
     ),
     tags$ul(
+      tags$li(strong("F_R test (Cornelius, 1993; Piepho, 1995): "), "ทดสอบว่ายังมีปฏิสัมพันธ์เหลืออยู่หรือไม่หลังหัก PC ก่อนหน้า: F = (ผลรวมกำลังสองของ PC ที่ k ถึงตัวสุดท้าย) / ((g − k)(e − k)) / MS ของความคลาดเคลื่อน สำหรับ PC1 จึงเท่ากับ F test ของ G×E ทั้งหมด จำนวน PC ที่มีนัยสำคัญนับจาก PC1 ไปจนถึงตัวแรกที่ p ≥ 0.05 แอปไม่ใช้ค่า F ของ metan ซึ่งใช้ df ของ Gollob เพราะหลวมเกินไป (ข้อมูลจำลองที่ไม่มี G×E: PC1 มีนัยสำคัญ 19-66% แทน 5%)"),
       tags$li(strong("AMMI1 (ค่าเฉลี่ย vs. PC1): "), "แกนนอนคือผลผลิตเฉลี่ย แกนตั้งคือคะแนน PC1 จุดที่อยู่ใกล้เส้นศูนย์ (PC1 ≈ 0) แสดงถึงพันธุ์ที่มีเสถียรภาพสูง (ปฏิสัมพันธ์ต่ำ) ส่วนจุดที่อยู่ห่างจากศูนย์มากจะตอบสนองต่อสภาพแวดล้อมเฉพาะ"),
       tags$li(strong("AMMI2 (PC1 vs. PC2): "), "พล็อตด้วย ", code("metan::plot_scores()"), " พันธุ์ที่อยู่ใกล้จุดกำเนิด (0,0) มีเสถียรภาพสูงในทุกมิติ ส่วนพันธุ์และสถานที่ที่ชี้ไปในทิศทางเดียวกัน (มุมแคบ) แสดงถึงความจำเพาะและการปรับตัวเข้ากันได้ดี"),
-      tags$li(strong("ดัชนีเสถียรภาพ ASV และ ssiASV: "), "คำนวณ AMMI Stability Value (ASV) และดัชนีผลผลิต-เสถียรภาพ (ssiASV) เพื่อจัดอันดับพันธุ์ที่โดดเด่นทั้งผลผลิตและเสถียรภาพ ผ่าน ", code("metan::ammi_indexes()"))
+      tags$li(strong("ดัชนีเสถียรภาพ ASV และ ssiASV: "), "คำนวณ AMMI Stability Value (ASV) และดัชนีผลผลิต-เสถียรภาพ (ssiASV) เพื่อจัดอันดับพันธุ์ที่โดดเด่นทั้งผลผลิตและเสถียรภาพ จากคะแนน PC1 และ PC2")
     )
   ),
   method_topic(
@@ -464,7 +467,7 @@ method_topics <- list(
       " โดยมีฟังก์ชันเด่นคือ:"
     ),
     tags$ul(
-      tags$li(strong("Which-Won-Where (ใครชนะที่ไหน): "), "วาดรูปหลายเหลี่ยมล้อมรอบกลุ่มพันธุ์เพื่อจำแนกกลุ่มสภาพแวดล้อม (Mega-environments) และระบุว่าพันธุ์ใดให้ผลผลิตสูงสุดในแต่ละกลุ่มสภาพแวดล้อม"),
+      tags$li(strong("Which-Won-Where (ใครชนะที่ไหน): "), "วาดรูปหลายเหลี่ยมล้อมรอบกลุ่มพันธุ์เพื่อจำแนกกลุ่มสภาพแวดล้อม (Mega-environments) และระบุว่าพันธุ์ใดให้ผลผลิตสูงสุดในแต่ละกลุ่มสภาพแวดล้อม ภาพนี้ไม่ใช่การทดสอบทางสถิติ คำแปลผลจึงอ้างอิง F test ของ G×E ด้วย และความคล้ายกันของสถานที่ใช้สหสัมพันธ์จากค่าเฉลี่ยจริง ไม่ใช่มุมในภาพ"),
       tags$li(strong("Mean vs. Stability (ค่าเฉลี่ยและเสถียรภาพ): "), "ประเมินผลผลิตตามแกนสภาพแวดล้อมเฉลี่ย (Average-Environment Axis; AEA) และประเมินเสถียรภาพจากระยะห่างตั้งฉากกับแกน AEA (ยิ่งใกล้แกน = เสถียรภาพสูง)"),
       tags$li(strong("Ideal Genotype & Environment: "), "แสดงวงกลมศูนย์กลางเปรียบเทียบระยะห่างของแต่ละพันธุ์กับ 'พันธุ์ในอุดมคติ' (Ideal Genotype ที่มีผลผลิตสูงและเสถียรภาพสูงสุด)")
     )

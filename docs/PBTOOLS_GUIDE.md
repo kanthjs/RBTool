@@ -96,7 +96,7 @@ AMMI ของ PBTools มาจากโค้ดของ agricolae ใช้ 
 | Pairwise Tukey/Dunnett | `pb_pairwise` (ค่า default คือ emmeans ซึ่งเร็ว ตัวเลือก exact คือ multcomp) | exact เหมือน, default ต่างกันไม่เกิน 1% |
 | One-stage, two-stage | `pb_one_stage`, `pb_two_stage` | เหมือน |
 | Finlay-Wilkinson, Eberhart-Russell, Shukla | `pb_fw`, `pb_er`, `pb_shukla` (รูปแบบ PBTools ใช้ nlme) | เหมือน |
-| AMMI, GGE | `pb_ammi`, `pb_gge` (metan) | % และ score เหมือน, ค่า F ของ PC ต่างเล็กน้อย |
+| AMMI, GGE | `pb_ammi`, `pb_gge` (metan) | % และ score เหมือน, การทดสอบ PC ใช้ F_R แทน Gollob |
 | ยังไม่มี (ยอมรับให้ละไว้) | boxplot/histogram ข้อมูลดิบ, heatmap residual, geno-pheno correlation, response plot, biplot PC1–3/2–3, adaptation map, multiplicative ที่รับค่าเฉลี่ยเป็น input | – |
 
 RBTool มีบางอย่างที่ PBTools ไม่มี ได้แก่ letter groups, ตารางดัชนีเสถียรภาพจาก metan, สรุปผลภาษาไทย และไฟล์ Excel/Word ให้ดาวน์โหลด
@@ -114,7 +114,7 @@ RBTool มีบางอย่างที่ PBTools ไม่มี ได้
 | **Two-Stage MET** | วิเคราะห์ทีละสถานที่ (ขั้นที่ 1) แล้วรวมค่าเฉลี่ย (ขั้นที่ 2) ถ่วงน้ำหนักด้วย 1/(σ²ge + ความแปรปรวนของค่าเฉลี่ย), 1/SE² หรือไม่ถ่วง | `lme4::lmer()`, `emmeans::emmeans()` | `pb_stage1()`, `pb_two_stage()` |
 | **Finlay-Wilkinson & Eberhart-Russell** | ความชัน b₁ (การตอบสนองต่อสภาพแวดล้อม) และ s²di (เสถียรภาพ/ความแปรปรวนเบี่ยงเบน) | `metan::ge_reg()` | `pb_fw()`, `pb_er()` |
 | **Shukla's Stability Variance** | สัดส่วนความแปรปรวนจาก G×E แยกตามพันธุ์ (ค่าน้อย = เสถียรภาพสูง) | `metan::Shukla()`, `nlme::gls(..., weights = varIdent())` | `pb_shukla()` |
-| **AMMI Analysis & Biplot** | แยกมิติ G×E ด้วย SVD, Biplot AMMI1/AMMI2, ดัชนี ASV/ssiASV | `metan::performs_ammi()`, `metan::ammi_indexes()`, `metan::plot_scores()` | `pb_ammi()` |
+| **AMMI Analysis & Biplot** | แยกมิติ G×E ด้วย SVD, Biplot AMMI1/AMMI2, ดัชนี ASV/ssiASV | `metan::performs_ammi()`, `metan::plot_scores()`; F_R test คำนวณใน engine | `pb_ammi()` |
 | **GGE Biplot** | วิเคราะห์ G+GE, แบ่ง Mega-environments (Which-won-where), พันธุ์ในอุดมคติ | `metan::gge()`, `metan::plot.gge()` | `pb_gge()` |
 | **WAASB & WAASBY** | เสถียรภาพยุคใหม่จาก BLUP ทุกแกน IPCA, ดัชนีคัดเลือกผลผลิต+เสถียรภาพพร้อมกัน | `metan::waasb()`, `metan::plot_scores()` | `server_gxe.R` (`waasb`) |
 | **MTSI & MGIDI** | คัดเลือกหลายลักษณะพร้อมกัน (Multi-trait selection) พร้อมบอกจุดแข็ง-จุดอ่อน | `metan::mtsi()`, `metan::mgidi()`, `metan::gmd()` | `server_gxe.R` (`mtsi`) |

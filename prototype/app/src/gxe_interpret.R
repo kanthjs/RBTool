@@ -1,18 +1,19 @@
 # Thai reading of the AMMI and GGE biplots. Only reads numbers metan has computed: the AMMI ANOVA, scores and
-# stability indexes (metan::ammi_indexes), and the GGE biplot coordinates (metan::gge). For GGE the product of the
+# stability indexes (engine: pb_ammi), and the GGE biplot coordinates (metan::gge). For GGE the product of the
 # genotype and environment coordinates on PC1-PC2 is the biplot's approximation of each genotype's performance in each
-# environment; it does not depend on the singular value partitioning.
+# environment; it does not depend on the singular value partitioning. What the biplot only approximates or cannot test
+# (is there an interaction at all, which environments are alike) comes from the data: r$gxe_test and r$cell.
 
 lst <- function(x, n = 5) { x <- as.character(x); if (length(x) > n) paste0(paste(x[seq_len(n)], collapse = ", "), " และอีก ", length(x) - n, " รายการ") else paste(x, collapse = ", ") }
 top <- function(x, n = 3) paste(as.character(x)[seq_len(min(n, length(x)))], collapse = ", ")
 pct <- function(x) sprintf("%.1f%%", x)
+p_txt <- function(p) if (isTRUE(p < 0.0001)) "p < 0.0001" else sprintf("p = %.4f", p)
 
 # list(heading = c(bullet, ...), ...)
 ammi_reading <- function(r) {
   a <- r$anova; sc <- r$scores; g <- sc[sc$type == "GEN", ]; e <- sc[sc$type == "ENV", ]
   ss <- setNames(a$`Sum Sq`, a$Source); main <- ss[c("ENV", "GEN", "GEN:ENV")]; sh <- 100 * main / sum(main)
   p_ge <- a$`Pr(>F)`[a$Source == "GEN:ENV"]; pcs <- a[grepl("^PC", a$Source), ]
-  n_sig <- sum(pcs$`Pr(>F)` < 0.05, na.rm = TRUE)
   gm <- mean(g$Mean); low_pc1 <- abs(g$PC1) <= stats::median(abs(g$PC1))
   good <- g$Name[g$Mean > gm & low_pc1]; good <- good[order(-g$Mean[match(good, g$Name)])]
   dist2 <- sqrt(g$PC1^2 + g$PC2^2); edist <- sqrt(e$PC1^2 + e$PC2^2)
@@ -21,7 +22,7 @@ ammi_reading <- function(r) {
       sprintf("จากผลรวมกำลังสองของสภาพแวดล้อม พันธุ์ และปฏิสัมพันธ์ สภาพแวดล้อมอธิบายได้ %s พันธุ์ %s และปฏิสัมพันธ์ G×E %s", pct(sh[1]), pct(sh[2]), pct(sh[3])),
       sprintf("ปฏิสัมพันธ์ G×E %s (p %s)", if (isTRUE(p_ge < 0.05)) "มีนัยสำคัญ: พันธุ์ตอบสนองต่อสถานที่ต่างกัน จึงควรพิจารณาเสถียรภาพร่วมกับผลผลิต" else "ไม่มีนัยสำคัญ: เลือกพันธุ์จากค่าเฉลี่ยรวมได้",
               if (isTRUE(p_ge < 0.0001)) "< 0.0001" else sprintf("= %.4f", p_ge)),
-      sprintf("แยกปฏิสัมพันธ์ได้ %d องค์ประกอบ มีนัยสำคัญ %d องค์ประกอบ; PC1 และ PC2 อธิบายได้ %s และ %s ของ G×E (รวม %s)%s", nrow(pcs), n_sig,
+      sprintf("แยกปฏิสัมพันธ์ได้ %d องค์ประกอบ มีนัยสำคัญ %d องค์ประกอบ (F_R test ที่ระดับ 0.05); PC1 และ PC2 อธิบายได้ %s และ %s ของ G×E (รวม %s)%s", nrow(pcs), r$n_sig,
               pct(pcs$`% of GxE`[1]), pct(pcs$`% of GxE`[2]), pct(pcs$`Cumulative %`[2]),
               if (pcs$`Cumulative %`[2] < 60) " ซึ่งค่อนข้างต่ำ ภาพ AMMI2 แสดงปฏิสัมพันธ์ได้ไม่ครบ ควรอ่านร่วมกับตาราง" else "")),
     `AMMI1 (ค่าเฉลี่ย กับ PC1)` = c(
@@ -37,7 +38,7 @@ ammi_reading <- function(r) {
       sprintf("สถานที่ที่อยู่ห่างจุดกำเนิดมากที่สุด (ทำให้เกิดปฏิสัมพันธ์มากที่สุด): %s", top(e$Name[order(-edist)], 3)),
       "พันธุ์ที่อยู่ในทิศทางเดียวกับสถานที่ใด (มุมแคบ) ปรับตัวเฉพาะกับสถานที่นั้น"))
   if (!is.null(r$asv)) { s <- r$asv
-    out$`ดัชนีเสถียรภาพ (ASV, metan::ammi_indexes)` = c(
+    out$`ดัชนีเสถียรภาพ (ASV)` = c(
       sprintf("AMMI stability value (ASV) ต่ำ = เสถียร: เสถียรที่สุด %s; เสถียรน้อยที่สุด %s", top(s$Genotype[order(s$ASV)], 3), top(s$Genotype[order(-s$ASV)], 2)),
       sprintf("ดัชนีผลผลิต-เสถียรภาพ ssiASV (ผลรวมลำดับของผลผลิตและ ASV ค่าต่ำดี): พันธุ์ที่ดีที่สุด %s", top(s$Genotype[order(s$`Yield stability index (ssiASV)`, -s$Mean)], 3)))
   }
@@ -54,17 +55,23 @@ gge_reading <- function(r) {
   ig <- u * max(proj); dg <- sqrt((G[, 1] - ig[1])^2 + (G[, 2] - ig[2])^2)
   L <- sqrt(rowSums(E^2)); cosA <- drop(E %*% u) / L; ang <- acos(pmin(1, pmax(-1, cosA))) * 180 / pi
   ie <- u * max(L); de <- sqrt((E[, 1] - ie[1])^2 + (E[, 2] - ie[2])^2)
-  ce <- (E %*% t(E)) / outer(L, L); neg <- which(upper.tri(ce) & ce < 0, arr.ind = TRUE)
+  ce <- suppressWarnings(stats::cor(r$cell[, en])); pairs <- which(upper.tri(ce) & !is.na(ce), arr.ind = TRUE)   # the data, not the angles
+  pairs <- pairs[order(ce[pairs]), , drop = FALSE]; pr <- ce[pairs]; neg <- pr < 0
+  pair <- function(k) sprintf("%s-%s (r = %.2f)", en[pairs[k, 1]], en[pairs[k, 2]], pr[k])
+  p_ge <- r$gxe_test$p; ge <- isTRUE(p_ge < 0.05)
   above <- proj > 0; stab_above <- gn[above][order(perp[above])]
   list(
     `ภาพรวม` = c(
       sprintf("PC1 และ PC2 อธิบายความผันแปรของ G + G×E ได้ %s และ %s รวม %s%s", pct(ex[1]), pct(ex[2]), pct(ex[1] + ex[2]),
               if (ex[1] + ex[2] < 60) ": ต่ำกว่า 60% ภาพ biplot แสดงข้อมูลได้ไม่ครบ ควรแปลผลด้วยความระมัดระวัง" else ": ภาพ biplot แทนข้อมูลได้ดี"),
+      if (ge) sprintf("ปฏิสัมพันธ์ G×E มีนัยสำคัญ (F test, %s)", p_txt(p_ge))
+      else sprintf("ปฏิสัมพันธ์ G×E ไม่มีนัยสำคัญ (F test, %s): ความแตกต่างระหว่างสถานที่ในภาพอาจเป็นเพียงความคลาดเคลื่อน ควรเลือกพันธุ์จากค่าเฉลี่ยรวม", p_txt(p_ge)),
       sprintf("SVP = %s, scaling = %s; ข้อสรุปด้านล่างที่อิงผลคูณของพิกัด (ผู้ชนะ, ลำดับค่าเฉลี่ย) ไม่ขึ้นกับ SVP แต่ระยะห่างจากแกน (เสถียรภาพ) ควรอ่านจาก SVP = genotype และการประเมินสถานที่ควรอ่านจาก SVP = environment ตาม Yan & Kang (2003)", m$svp, m$scaling)),
     `3. Which-won-where (ใครชนะที่ไหน)` = c(
-      sprintf("แบ่งสถานที่ได้ %d กลุ่ม (mega-environment) ตามพันธุ์ที่ชนะ:", length(mega)),
+      sprintf("ในภาพ biplot แบ่งสถานที่ได้ %d กลุ่ม (mega-environment) ตามพันธุ์ที่ชนะ:", length(mega)),
       vapply(names(mega), function(w) sprintf("%s ชนะใน %s", w, paste(mega[[w]], collapse = ", ")), ""),
-      if (length(mega) > 1) "มีพันธุ์ชนะต่างกันในแต่ละกลุ่มสถานที่ แสดงว่ามีปฏิสัมพันธ์แบบสลับลำดับ (crossover) อาจแนะนำพันธุ์แยกตามกลุ่มสถานที่"
+      if (length(mega) > 1 && ge) "พันธุ์ที่ชนะต่างกันตามกลุ่มสถานที่ และ G×E มีนัยสำคัญ จึงอาจมีปฏิสัมพันธ์แบบสลับลำดับ (crossover) แต่ภาพนี้ไม่ได้ทดสอบว่าผู้ชนะต่างจากพันธุ์อื่นจริง ควรเปรียบเทียบค่าเฉลี่ยในแต่ละสถานที่ และดูว่ากลุ่มเดิมเกิดซ้ำในปีอื่น ก่อนแนะนำพันธุ์แยกตามกลุ่ม"
+      else if (length(mega) > 1) "พันธุ์ที่ชนะในภาพต่างกันตามกลุ่มสถานที่ แต่ G×E ไม่มีนัยสำคัญ จึงยังสรุปไม่ได้ว่ามีการสลับลำดับ (crossover) ไม่ควรแนะนำพันธุ์แยกตามกลุ่มจากภาพนี้"
       else "พันธุ์เดียวชนะในทุกสถานที่ ไม่พบปฏิสัมพันธ์แบบสลับลำดับในระนาบ PC1-PC2"),
     `2. Mean vs. stability และ 8. Ranking genotypes` = c(
       sprintf("ลำดับค่าเฉลี่ยตามแกนสภาพแวดล้อมเฉลี่ย (AEA, หัวลูกศร): สูงสุด %s; ต่ำสุด %s", top(gn[order(-proj)], 3), top(gn[order(proj)], 2)),
@@ -73,13 +80,14 @@ gge_reading <- function(r) {
     `4. Discriminativeness vs. representativeness และ 6. Ranking environments` = c(
       sprintf("เวกเตอร์ยาว = แยกความแตกต่างของพันธุ์ได้ดี: ยาวที่สุด %s; สั้นที่สุด (ให้ข้อมูลน้อย) %s", top(en[order(-L)], 3), top(en[order(L)], 2)),
       sprintf("มุมแคบกับแกน AEA = เป็นตัวแทนของทุกสถานที่: ดีที่สุด %s (มุม %.0f°)", en[which.min(ang)], min(ang)),
-      if (any(ang > 90)) sprintf("สถานที่ที่ทำมุมป้านกับ AEA (ไม่เป็นตัวแทน ลำดับพันธุ์สวนทางกับภาพรวม): %s", lst(en[ang > 90])) else "ทุกสถานที่ทำมุมแหลมกับ AEA",
+      if (any(ang > 90)) sprintf("สถานที่ที่ทำมุมป้านกับ AEA (ไม่เป็นตัวแทน ลำดับพันธุ์ในภาพสวนทางกับภาพรวม): %s", lst(en[ang > 90])) else "ทุกสถานที่ทำมุมแหลมกับ AEA",
       sprintf("สถานที่ใกล้สถานที่ทดสอบอุดมคติ (ยาวและเป็นตัวแทน) ที่สุด: %s", top(en[order(de)], 3))),
     `10. Relationship among environments` = c(
       "มุมระหว่างเวกเตอร์สถานที่ประมาณสหสัมพันธ์: มุมแหลม = สัมพันธ์ทางบวก, มุมฉาก = ไม่สัมพันธ์, มุมป้าน = สัมพันธ์ทางลบ",
-      if (nrow(neg)) sprintf("คู่สถานที่ที่สัมพันธ์ทางลบ (มุมเกิน 90°) มี %d คู่ เช่น %s", nrow(neg), lst(sprintf("%s-%s", en[neg[, 1]], en[neg[, 2]]), 4))
-      else "ไม่มีคู่สถานที่ที่สัมพันธ์ทางลบ ทุกสถานที่จัดลำดับพันธุ์ไปในทิศทางเดียวกัน",
-      sprintf("คู่ที่คล้ายกันที่สุด: %s", { k <- which(upper.tri(ce), arr.ind = TRUE); k <- k[which.max(ce[k]), ]; sprintf("%s-%s (cos = %.2f)", en[k[1]], en[k[2]], ce[k[1], k[2]]) })))
+      "มุมเป็นค่าประมาณจากสองแกน ข้อความต่อไปนี้จึงใช้สหสัมพันธ์ (r) ที่คำนวณจากค่าเฉลี่ยของพันธุ์ในแต่ละสถานที่โดยตรง",
+      if (any(neg)) sprintf("คู่สถานที่ที่สหสัมพันธ์เป็นลบมี %d จาก %d คู่ ลบมากที่สุด: %s", sum(neg), length(pr), paste(pair(seq_len(min(3, sum(neg)))), collapse = ", "))
+      else "ไม่มีคู่สถานที่ที่สหสัมพันธ์เป็นลบ",
+      if (length(pr)) sprintf("คู่ที่คล้ายกันที่สุด: %s", pair(length(pr)))))
 }
 
 reading_ui <- function(x) tagList(lapply(names(x), function(h) tagList(h6(class = "mt-2 mb-1 fw-bold", h), tags$ul(class = "mb-2", lapply(x[[h]], tags$li)))))

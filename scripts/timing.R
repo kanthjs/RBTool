@@ -21,6 +21,6 @@ tm("One-stage, random", pb_one_stage(rcb, "Yield", "Genotype", "Env", "RCB", "Bl
 tm("Stage 1 + two-stage", pb_two_stage(pb_stage1(rcb, "Yield", "Genotype", "RCB", "Block", env = "Env")))
 tm("Finlay-Wilkinson (metan)", pb_fw(rcb, "Yield", "Genotype", "Env", "Block"))
 tm("Shukla (metan + nlme)", pb_shukla(rcb, "Yield", "Genotype", "Env", "Block"))
-tm("Stability statistics (metan::ge_stats)", pb_stability_stats(rcb, "Yield", "Genotype", "Env", "Block"))
+tm("Stability statistics", pb_stability_stats(rcb, "Yield", "Genotype", "Env", "Block"))
 tm("AMMI (metan)", pb_ammi(rcb, "Yield", "Genotype", "Env", "Block"))
 tm("GGE (metan)", pb_gge(rcb, "Yield", "Genotype", "Env", "Block"))

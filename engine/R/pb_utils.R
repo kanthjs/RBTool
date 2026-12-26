@@ -49,7 +49,7 @@ pb_missing_notes <- function(s) {
   bad <- s$`N used` < 0.8 * s$`N read`
   if (!any(bad)) return(character())
   s <- s[bad, , drop = FALSE]
-  where <- if (!is.null(s$Environment)) paste0(" in ", s$Environment) else ""
+  where <- if (!is.null(s[["Environment"]])) paste0(" in ", s[["Environment"]]) else ""   # not $, which also takes Environments
   sprintf("%s%s: %d of %d rows (%.0f%%) have no value. PBTools does not analyse data with more than 20%% missing.",
           s$Trait, where, s$`N read` - s$`N used`, s$`N read`, 100 * (1 - s$`N used` / s$`N read`))
 }

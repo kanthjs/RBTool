@@ -21,3 +21,8 @@ test_that("more than 20% missing gives a note but the analysis still runs", {
   expect_length(pb_one_stage(d, "Yield", "Genotype", "Env", "RCB", "Block")$missing, 1)
   expect_length(pb_combined_anova(d, "Yield", "Genotype", "Env", "Block")$missing, 1)
 })
+
+test_that("the missing-value note does not take the number of environments for an environment name", {
+  s <- data.frame(Trait = "Y", `N read` = 10, `N used` = 5, Environments = 3, check.names = FALSE)
+  expect_match(pb_missing_notes(s), "^Y: 5 of 10")
+})

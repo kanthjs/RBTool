@@ -172,6 +172,11 @@ stale_note <- function(button) div(class = "alert alert-warning d-flex justify-c
   span(icon("triangle-exclamation"), " ", strong("การตั้งค่าเปลี่ยนไปหลังการวิเคราะห์ครั้งล่าสุด"), " ผลด้านล่างเป็นของการตั้งค่าเดิม จึงแสดงเป็นสีจาง"),
   tags$button(type = "button", class = "btn btn-warning btn-sm flex-none", onclick = sprintf("document.getElementById('%s').click()", button), icon("rotate-right"), " วิเคราะห์ใหม่"))
 error_box <- function(msg) div(class = "alert alert-danger", icon("triangle-exclamation", class = "me-2"), strong("พบข้อผิดพลาด: "), msg)
+# the number of every set of tabs in a UI (its list of tab links holds it once)
+tabset_ids <- function(x) {
+  if (!is.list(x)) return(character())
+  c(if (inherits(x, "shiny.tag") && identical(x$name, "ul")) as.character(x$attribs[["data-tabsetid"]]), unlist(lapply(unname(unclass(x)), tabset_ids)))
+}
 note_box <- function(...) div(class = "alert alert-info small", icon("circle-info"), " ", ...)
 # Excel sheet names are at most 31 characters: drop a "(...)" part, then cut at a word boundary; keep names unique
 xlsx_sheet_names <- function(x) {

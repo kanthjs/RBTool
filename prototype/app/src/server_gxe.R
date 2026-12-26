@@ -57,7 +57,7 @@ gxe_tables <- function() {
     er = list(`Eberhart-Russell stability parameters` = r$table, `Joint regression ANOVA` = r$anova, `Environment index` = r$env_index),
     shukla = Filter(Negate(is.null), list(`Shukla's stability variance` = r$table, `PBTools model (nlme gls)` = if (is.data.frame(r$pbtools)) r$pbtools)),
     stats = list(`Stability statistics` = r$table, `Ranks` = r$ranks),
-    ammi = Filter(Negate(is.null), list(`AMMI analysis of variance` = r$anova, `Scores` = r$scores, `AMMI stability indexes (metan::ammi_indexes)` = r$asv)),
+    ammi = Filter(Negate(is.null), list(`AMMI analysis of variance` = r$anova, `Scores` = r$scores, `AMMI stability value (ASV)` = r$asv)),
     gge = list(`Variance explained` = r$explained, `Scores` = r$scores),
     waasb = list(`WAASB and WAASBY` = waasby_table(), `Likelihood ratio tests` = r$lrt, `Genetic parameters` = r$estimates, `Environments` = r$env),
     mtsi = Filter(Negate(is.null), list(`MTSI` = r$mtsi_table, `MTSI selection differentials` = r$mtsi_dif, `MGIDI` = r$mgidi_table,
@@ -114,6 +114,7 @@ output$gxe_results <- renderUI({
       copy = "cp_gxe_read", copy_label = "คัดลอก"),
     if (r$kind == "shukla" && is.character(r$pbtools)) note_box("The PBTools model (nlme::gls) could not be fitted to these data: ", r$pbtools),
     if (r$kind == "shukla" && is.data.frame(r$pbtools)) note_box("PBTools estimates Shukla's model differently from metan: one residual standard deviation per genotype, by REML (nlme::gls). Its estimates are standard deviations and rank the genotypes similarly but not identically. See the Methods page."),
+    if (r$kind == "ammi") note_box("The PC rows are parts of GEN:ENV. Their F value and p-value are the F_R test: is there interaction left after the PCs above? It has its own degrees of freedom (Df of F_R) and is not Mean Sq / error."),
     lapply(names(tb), function(n) result_card(n, if (n == "WAASB and WAASBY") live("gxe_waasby", NULL) else html_table(fmt_df(tb[[n]])))))
 })
 waasb_res <- reactive({ r <- rv$gxe; req(r, r$kind == "waasb"); r })
