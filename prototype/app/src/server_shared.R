@@ -32,12 +32,12 @@ check_server <- function(p, dat, block = "block", complete = "no") {
 }
 
 # Inputs of a screen that change its results; once they differ from the values of the last run, the results are greyed
-# out (stale_js) and a note offers to run again
+# out (stale_js) and a note offers to run again. The checksum tells a corrected file from the old one of the same name.
 settings_of <- function(p, extra = character()) {
   ids <- c(grep(paste0("^", p, "_"), names(input), value = TRUE), extra)
   ids <- sort(ids[!grepl("_pw|_plot|_diag|_tabs|_file$|_dim$|_fmt$|_dpi$|_w$|_h$|_scale$|_err$", ids)])
   f <- input[[paste0(p, "_file")]]
-  c(stats::setNames(lapply(ids, function(i) input[[i]]), ids), list(file = if (!is.null(f)) f$name))
+  c(stats::setNames(lapply(ids, function(i) input[[i]]), ids), list(file = if (!is.null(f)) structure(f$name, md5 = unname(tools::md5sum(f$datapath)))))
 }
 track_stale <- function(p, rv_name, extra = character()) {
   observe({

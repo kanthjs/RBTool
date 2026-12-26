@@ -73,10 +73,14 @@ pb_shukla_gls <- function(cell) {
   out
 }
 
-# Several stability statistics in one table (metan::ge_stats), with ranks
+# Several stability statistics in one table (metan::ge_stats), with ranks. ge_stats puts tables sorted by locale ("cp1",
+# "IR64", "RD6") and tables sorted by character code ("IR64", "RD6", "cp1") side by side without matching the names, which
+# gave ASV and WAASB to the wrong genotypes; with the codes G0001, G0002, ... both orders are the same.
 pb_stability_stats <- function(data, trait, geno, env, rep) {
   d <- pb_gxe_data(data, trait, geno, env, rep)
+  lv <- levels(d$GEN); levels(d$GEN) <- sprintf("G%04d", seq_along(lv))
   s <- as.data.frame(pb_metan(metan::ge_stats(d, ENV, GEN, REP, Y, verbose = FALSE))$Y)
+  s$GEN <- lv[match(as.character(s$GEN), levels(d$GEN))]
   keep <- c(Genotype = "GEN", Mean = "Y", `CV (%)` = "CV", `Wricke ecovalence` = "Ecoval", `Shukla variance` = "Shukla",
             `Slope b1` = "bij", `Deviation s2di` = "Sij", `R2 of regression` = "R2", `Annicchiarico Wi (%)` = "Wi_g",
             `Lin & Binns superiority Pi` = "Pi_a", `AMMI stability value (ASV)` = "ASV", WAASB = "WAASB")
@@ -135,7 +139,10 @@ pb_waasb <- function(data, trait, geno, env, rep, higher = TRUE) {
 pb_multi_trait <- function(data, traits, geno, env, rep, lower = character(), si = 15, wy = 50, mgidi_on = c("blup", "means")) {
   mgidi_on <- match.arg(mgidi_on)
   if (length(traits) < 2) stop("Choose at least two traits for multi-trait selection.", call. = FALSE)
-  safe <- paste0("T", seq_along(traits)); lab <- stats::setNames(traits, safe)
+  # metan gets the traits as T1, T2, ...; TT1, ... (and so on) when a genotype or environment has such a name
+  used <- trimws(c(as.character(data[[geno]]), as.character(data[[env]]))); pre <- "T"
+  while (any(paste0(pre, seq_along(traits)) %in% used)) pre <- paste0(pre, "T")
+  safe <- paste0(pre, seq_along(traits)); lab <- stats::setNames(traits, safe)
   d0 <- pb_gxe_data(data, traits[1], geno, env, rep)        # checks the design on the first trait
   d <- data.frame(ENV = pb_factor(data[[env]]), GEN = pb_factor(data[[geno]]), REP = pb_factor(data[[rep]]))
   for (i in seq_along(traits)) d[[safe[i]]] <- pb_num(data[[traits[i]]])

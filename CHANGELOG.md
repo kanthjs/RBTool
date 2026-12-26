@@ -7,6 +7,13 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 
 First version for general use.
 
+### Fixed (2026-12-26)
+- Stability statistics: ASV and WAASB (and the rank of ASV) were given to the wrong genotypes when the names mix upper and lower case (e.g. RD6, kdml105), because metan::ge_stats joins tables sorted in two orders.
+- Files (.csv, .txt): genotype codes are kept as typed. Before, 001 became 1, 1E2 became 100, T became TRUE, and 1.1 and 1.10 became one genotype.
+- A corrected file uploaded under the same name: the old results were not marked as out of date.
+- Compare means after a change of the Genotype picker compared the levels of the new column; it now uses the column of the last run.
+- MTSI / MGIDI: genotypes called T1, T2, ... were shown with trait names in the MGIDI contributions.
+
 ### Added (2026-12-22)
 - Data check under the variable pickers of every screen, before Run, and again above the results when it finds something: cells that are not numbers (with their row), the same genotype twice in a block, names that differ only in case or spaces, rows without a genotype / environment / block, and missing genotype x environment cells. It only reports; the data are not changed.
 - Files: Thai CSV files saved by Excel (code page 874) and "Unicode text" (UTF-16) are read; the separator (comma, tab or semicolon) is detected in .csv and .txt; "3,285.7" and, in semicolon files, "5,2" are numbers; "-", "N/A" and Excel error cells are missing values; blank rows and unnamed empty columns are dropped; repeated column names are made unique.
