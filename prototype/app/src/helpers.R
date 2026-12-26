@@ -15,7 +15,7 @@ fmt_p <- function(p) ifelse(is.na(p), "", ifelse(p < 0.0001, "<0.0001", formatC(
 fmt_n <- function(x, digits = 2) ifelse(is.na(x), "", formatC(x, format = "f", digits = digits, big.mark = ","))
 sig_mark <- function(p) ifelse(is.na(p), "", ifelse(p < 0.01, "**", ifelse(p < 0.05, "*", "ns")))
 # numbers for display: 4 significant digits for small values, 2 decimals otherwise; p-values by name
-fmt_df <- function(d, p_cols = c("P", "P (chi-square)", "Pr(>Chisq)", "P (genotype)", "p (b1 = 1)", "p (s2di = 0)", "Pr(>F)", "LRT p-value")) {
+fmt_df <- function(d, p_cols = c("P", "P (chi-square)", "Pr(>Chisq)", "P (genotype)", "p (b1 = 1)", "p (pooled error)", "p (s2di = 0)", "Pr(>F)", "LRT p-value")) {
   if (is.null(d)) return(NULL)
   d <- as.data.frame(d, check.names = FALSE)
   for (j in names(d)) {

@@ -203,6 +203,8 @@ pb_design_terms <- function(design, block, column = NULL, rep = NULL, longer_row
 # Variance components of an lme4 fit as a data frame (Group, Variance, SD)
 pb_varcomp <- function(m) {
   v <- as.data.frame(lme4::VarCorr(m))
+  design <- v$grp == "Residual" & seq_len(nrow(v)) < nrow(v)   # a column of the data called Residual; the error is the last row
+  v$grp[design] <- "Residual (column)"
   data.frame(Group = gsub("`", "", v$grp), Variance = v$vcov, SD = v$sdcor, stringsAsFactors = FALSE)
 }
 

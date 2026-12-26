@@ -28,7 +28,7 @@ observeEvent(input$go_gxe, {
     mtsi = do.call(pb_multi_trait, c(a, list(lower = input$gxe_lower %||% character(), si = input$gxe_si %||% 15, wy = input$gxe_mt_wy %||% 50,
                                              mgidi_on = input$gxe_mgidi_on %||% "blup"))))))
   if (!is.null(r$res)) {
-    r$res$kind <- input$gxe_kind
+    r$res$kind <- input$gxe_kind; r$res$renamed <- pb_gxe_name_notes(d, input$gxe_geno, input$gxe_env)
     if (input$gxe_kind != "mtsi") {
       r$res$missing <- pb_empty_env_notes(d, input$gxe_trait, input$gxe_env)
       r$res$cells <- ge_cells(d, input$gxe_trait, input$gxe_geno, input$gxe_env)   # the heatmap stays with this run
@@ -105,6 +105,9 @@ gxe_thai <- function(r) {
 }
 # notes on what was left out and how to read the tables, for the screen and the Word report
 gxe_notes <- function(r) c(
+  r$renamed,
+  if (r$kind %in% c("fw", "er")) sprintf("p (b1 = 1) tests each slope with the deviations of the genotype from its own line (%d df). p (pooled error) is the p-value of metan, which counts only the plot error: when there is GxE it calls far too many slopes different from 1.%s",
+                                        nrow(r$env_index) - 2L, if (nrow(r$env_index) < 5) " With fewer than five environments the test finds only very large differences." else ""),
   if (r$kind == "waasb" && isTRUE(r$no_gxe)) "The genotype x environment variance is estimated as 0, so WAASB is 0 for every genotype and stability cannot be ranked. WAASBY is the score of the mean alone, whatever the weight.",
   if (r$kind == "mtsi" && length(r$no_gxe)) sprintf("The genotype x environment variance of %s is estimated as 0: MTSI uses the mean alone for it, not stability.", paste(r$no_gxe, collapse = ", ")),
   if (r$kind == "mtsi" && length(r$dropped)) sprintf("Left out of MGIDI because their genotype BLUPs do not vary (no genetic variance across environments): %s. Choose \"Genotype means\" to use them.", paste(r$dropped, collapse = ", ")),
