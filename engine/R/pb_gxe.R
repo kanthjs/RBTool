@@ -51,7 +51,7 @@ pb_er <- function(data, trait, geno, env, rep, alpha = 0.05) {
 }
 
 # Shukla's stability variance (Shukla 1972) with metan; and the model PBTools uses: residual variance per genotype of the
-# additive model fitted to the genotype x environment means (nlme::gls with varIdent), with its confidence interval.
+# additive model fitted to the genotype x environment means (nlme::gls with varIdent), with the 95% confidence interval of each SD.
 pb_shukla <- function(data, trait, geno, env, rep) {
   d <- pb_gxe_data(data, trait, geno, env, rep)
   s <- as.data.frame(pb_metan(metan::Shukla(d, ENV, GEN, REP, Y, verbose = FALSE))$Y)
@@ -63,14 +63,27 @@ pb_shukla <- function(data, trait, geno, env, rep) {
 }
 pb_shukla_gls <- function(cell) {
   m <- nlme::gls(Y ~ GEN + ENV, data = cell, weights = nlme::varIdent(form = ~ 1 | GEN))
-  iv <- nlme::intervals(m)
-  ratio <- rbind(c(1, 1, 1), as.matrix(iv$varStruct)); sig <- iv$sigma
-  lv <- levels(cell$GEN); nm <- rownames(iv$varStruct)   # the genotype names as they are (they may hold a ".")
-  first <- setdiff(lv, nm)
-  rownames(ratio) <- c(first, nm)
-  out <- data.frame(Genotype = rownames(ratio), Lower = ratio[, 1] * sig[["lower"]], Estimate = ratio[, 2] * sig[["est."]], Upper = ratio[, 3] * sig[["upper"]])
-  out <- out[match(lv, out$Genotype), ]; rownames(out) <- NULL
-  out
+  lv <- levels(cell$GEN)
+  ratio <- stats::coef(m$modelStruct$varStruct, unconstrained = FALSE, allCoef = TRUE)   # SD relative to the first genotype
+  s <- unname(m$sigma * ratio[lv])
+  se <- pb_log_sd_se(m, cell, s); z <- stats::qnorm(0.975)
+  data.frame(Genotype = lv, Lower = s * exp(-z * se), Estimate = s, Upper = s * exp(z * se))
+}
+# Standard errors of the logs of the residual SDs `s` (one per genotype) at the REML estimates of the model `m`, from
+# the observed information in closed form: with P = V^-1 - V^-1 X (X'V^-1 X)^-1 X'V^-1 and D_i = dV / d log(s_i),
+#   I_ij = y'P D_i P D_j P y - tr(P D_i P D_j) / 2 + (i = j) (tr(P D_ii) - y'P D_ii P y) / 2,   D_ii = 2 D_i.
+# nlme::intervals() takes these derivatives by finite differences, and its bounds changed by up to 35% between computers;
+# PBTools also multiplies the bounds of s_1 with those of s_i / s_1, which is much too wide for every genotype but the first.
+pb_log_sd_se <- function(m, cell, s) {
+  g <- as.integer(cell$GEN); v <- s[g]^2
+  X <- stats::model.matrix(~ GEN + ENV, cell); W <- X / v
+  P <- diag(1 / v) - W %*% solve(crossprod(X, W), t(W))
+  r <- drop(P %*% cell$Y); Z <- outer(g, seq_along(s), "==") * 1
+  A <- Z * v; B <- Z * (r * v)
+  info <- 4 * crossprod(B, P %*% B) - 2 * crossprod(A, P^2 %*% A) + 2 * diag(colSums(Z * (v * diag(P) - v * r^2)))
+  V <- tryCatch(solve(info), error = function(e) NULL)
+  if (is.null(V) || any(!is.finite(diag(V)) | diag(V) <= 0)) return(rep(NA_real_, length(s)))   # an SD near 0 has no interval
+  sqrt(diag(V))
 }
 
 # Several stability statistics in one table, with ranks: the statistics of metan::ge_stats, each from its own metan
