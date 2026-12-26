@@ -78,7 +78,7 @@ make_report <- function(file, title, data_name, settings, method, tables, plot =
 }
 
 # the comparison of means that was made (x: result of pb_pairwise or pb_classic_compare, NULL when there is none)
-compare_text <- function(x, random = FALSE) {
+compare_text <- function(x, random = FALSE, mixed = FALSE) {
   if (isTRUE(random)) return("")
   if (is.null(x)) return(" No multiple comparison of the means was made.")
   if (isTRUE(x$classic)) return(sprintf(" Means were compared with %s at alpha = %s, with agricolae %s.",
@@ -86,7 +86,7 @@ compare_text <- function(x, random = FALSE) {
   sprintf(" Means were compared with %s at alpha = %s (simultaneous %g%% confidence intervals), with %s%s.",
           if (x$type == "Tukey") "Tukey's test of all pairs" else paste("Dunnett's test against", paste(x$control, collapse = " and against ")), x$alpha, 100 * (1 - x$alpha),
           if (identical(x$method, "multcomp")) sprintf("the exact single-step method of multcomp %s", pkg_ver("multcomp")) else
-            sprintf("emmeans %s (%s)", pkg_ver("emmeans"), if (x$type == "Tukey") "Tukey-Kramer" else "approximate Dunnett critical values"),
+            sprintf("emmeans %s (%s)", pkg_ver("emmeans"), paste0(if (x$type == "Tukey") "Tukey-Kramer" else "approximate Dunnett critical values", if (mixed) ", Satterthwaite degrees of freedom")),
           if (!is.null(x$letters)) sprintf("; letter groups with multcompView %s", pkg_ver("multcompView")) else "")
 }
 compare_pkgs <- function(x) if (is.null(x)) NULL else if (isTRUE(x$classic)) "agricolae" else
@@ -95,13 +95,13 @@ compare_pkgs <- function(x) if (is.null(x)) NULL else if (isTRUE(x$classic)) "ag
 # one paragraph on how the analysis was done, for the report
 method_text <- function(kind, r = NULL) {
   rv <- sprintf("R %s.%s", R.version$major, R.version$minor)
-  g <- if (isTRUE(r$random)) "genotype as a random effect (BLUPs; heritability H2 = s2g / (s2g + s2e / r) as in PBTools, r the harmonic mean of the replicates per genotype)" else
-    "genotype as a fixed effect (adjusted means, BLUEs, with SE from emmeans)"
+  g <- if (isTRUE(r$random)) "genotype as a random effect (BLUPs; heritability H2 = s2g / (s2g + s2e / r) as in PBTools, r the harmonic mean of the replicates per genotype, and the heritability of Cullis et al. 2006)" else
+    "genotype as a fixed effect (adjusted means, BLUEs, with SE from emmeans; F test of the genotypes with Satterthwaite degrees of freedom, Fai & Cornelius 1996)"
   # across environments the heritability has the genotype x environment variance too
   gm <- if (!isTRUE(r$random)) g else if (identical(r$info$Weight[1], "1/SE^2"))
     "genotype as a random effect (BLUPs). The heritability in the summary should not be used: with these weights PBTools fixes the genotype x environment variance at 1, so it depends on the units of the data" else
     sprintf("genotype as a random effect (BLUPs; heritability H2 = s2g / (s2g + s2ge / e + s2e / (r e)), e environments and r replicates per environment%s)",
-            if (identical(r$method, "one-stage")) "; r e is the harmonic mean of the plots per genotype" else paste0(", s2e the pooled stage-1 error variance and ", if (identical(r$info$Weight[1], "none")) "s2ge the residual variance of stage 2 minus s2e, not below 0" else "s2ge the genotype x environment variance used in the weights"))
+            if (identical(r$method, "one-stage")) "; r e is the harmonic mean of the plots per genotype; also the heritability of Cullis et al. 2006" else paste0(", s2e the pooled stage-1 error variance and ", if (identical(r$info$Weight[1], "none")) "s2ge the residual variance of stage 2 minus s2e, not below 0" else "s2ge the genotype x environment variance used in the weights"))
   switch(kind,
     sea = if (identical(r$method, "anova")) sprintf("Each trait in each environment was analysed with the standard analysis of variance of a randomized complete block design, y = block + genotype + error with blocks and genotypes fixed (stats::lm and stats::anova, %s, sequential sums of squares with blocks first). Genotype means and SE from emmeans %s; CV = sqrt(error mean square) / grand mean x 100; LSD (5%%) = t(0.975, error df) x average SED.", rv, pkg_ver("emmeans"))
       else sprintf("Each trait in each environment was analysed with a linear mixed model fitted by REML with lme4 %s (%s), with the design terms of IRRI PBTools 1.1 for the %s design and %s.%s",

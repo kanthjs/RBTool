@@ -88,7 +88,7 @@ pw_controls <- function(p) {
         ),
         checkboxInput(
           paste0(p, "_pw_exact"),
-          "Exact intervals as in PBTools (multcomp single-step; slower, seconds per site)",
+          "Intervals of PBTools (multcomp single-step; slower, seconds per site; too narrow for mixed models with few replicates)",
           FALSE
         )
       )
@@ -110,10 +110,10 @@ pw_help <- help_box(
     " (agricolae) are the classic comparisons of the Standard ANOVA and Combined ANOVA methods: letters from Fisher's least significant difference (no adjustment for many comparisons, so more pairs come out different) or Duncan's multiple range test. They are not given with the mixed models; Tukey (or Dunnett against a check) keeps the error rate of all comparisons at the chosen level and is preferred by many journals."
   ),
   p(
-    "Simultaneous confidence intervals of the differences (multcomp), on the model with genotype fixed, as PBTools does: a difference is significant when its interval does not include 0."
+    "Simultaneous confidence intervals of the differences, on the model with genotype fixed, as PBTools does: a difference is significant when its interval does not include 0."
   ),
   p(
-    "By default the intervals come from emmeans (Tukey-Kramer, Dunnett): fast, and the same as the exact ones for balanced data; elsewhere within about 1%. Tick the exact option for the multcomp intervals PBTools uses."
+    "By default the intervals are Tukey-Kramer or Dunnett intervals with the error degrees of freedom (Satterthwaite for the mixed models). PBTools uses the normal distribution for mixed models, as if the error variance were known; with 2 or 3 replicates it finds a difference between equal genotypes in 10 to 20% of the trials instead of 5%. Tick the option for the PBTools intervals."
   ),
   p(
     "Tukey also gives letter groups: genotypes sharing a letter do not differ significantly. PBTools lists only the significant pairs; tick the box to see every pair."

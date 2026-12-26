@@ -108,7 +108,7 @@ RBTool มีบางอย่างที่ PBTools ไม่มี ได้
 | **Standard ANOVA (RCBD)** | F-test, CV (%), LSD, ค่าเฉลี่ยดิบ สำหรับข้อมูลสมบูรณ์ | `stats::lm()`, `stats::anova()`, `emmeans::emmeans()`, `agricolae::LSD.test()`, `agricolae::duncan.test()` | `pb_sea_anova()` |
 | **BLUE (Adjusted Means)** | ขจัดอิทธิพลของบล็อก/สภาพแวดล้อม เปรียบเทียบพันธุ์อย่างเป็นธรรมแม้ข้อมูลไม่สมดุล | `lme4::lmer()`, `emmeans::emmeans(..., lmer.df = "asymptotic")`, `stats::vcov()` (SED) | `pb_sea(..., random = FALSE)` |
 | **BLUP (Genotype Random)** | ค่าทำนายศักยภาพพันธุกรรม มี Shrinkage effect เหมาะสำหรับคัดเลือกพันธุ์ | `lme4::lmer()`, `lme4::ranef()`, `lme4::fixef()`, `stats::anova(refit = FALSE)` (LRT) | `pb_sea(..., random = TRUE)` |
-| **Heritability (H²)** | สัดส่วนความแปรปรวนจากพันธุกรรม (>0.6 สูง, 0.3-0.6 ปานกลาง, <0.3 ต่ำ) | `lme4::VarCorr()`, `pb_harmonic()` (ยังไม่มีแบบ Cullis et al. 2006) | `pb_sea()`, `pb_one_stage()`, `pb_two_stage()` |
+| **Heritability (H²)** | สัดส่วนความแปรปรวนจากพันธุกรรม (>0.6 สูง, 0.3-0.6 ปานกลาง, <0.3 ต่ำ) | `lme4::VarCorr()`, `pb_harmonic()` และแบบ Cullis et al. 2006 (`pb_h2_cullis()`) | `pb_sea()`, `pb_one_stage()`, `pb_two_stage()` |
 | **Combined ANOVA** | ANOVA รวมหลายสถานที่ และทดสอบความเท่ากันของ Error variance | `stats::lm()`, `stats::anova()`, `stats::bartlett.test()` | `pb_combined_anova()` |
 | **One-Stage MET** | โมเดลผสมรวมทุกแปลงและสถานที่ ทดสอบ G×E ด้วย LRT และทำนายค่าเฉลี่ยรายสถานที่ | `lme4::lmer()`, `emmeans::emmeans()`, `stats::predict(re.form)` | `pb_one_stage()` |
 | **Two-Stage MET** | วิเคราะห์ทีละสถานที่ (ขั้นที่ 1) แล้วรวมค่าเฉลี่ย (ขั้นที่ 2) ถ่วงน้ำหนักด้วย 1/(σ²ge + ความแปรปรวนของค่าเฉลี่ย), 1/SE² หรือไม่ถ่วง | `lme4::lmer()`, `emmeans::emmeans()` | `pb_stage1()`, `pb_two_stage()` |

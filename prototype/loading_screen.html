@@ -87,6 +87,11 @@
       โปรแกรมทำงานในเบราว์เซอร์ของคุณ จึงต้องดาวน์โหลด R และแพ็กเกจวิเคราะห์ก่อนใช้งาน
       ครั้งแรกอาจใช้เวลา 1–2 นาที ครั้งต่อไปจะเร็วขึ้น<br>ข้อมูลที่อัปโหลดจะไม่ถูกส่งออกจากเครื่องของคุณ
     </div>
+    <div class="rd-slow" id="rd-nosw">
+      เบราว์เซอร์นี้ไม่อนุญาตส่วนที่โปรแกรมต้องใช้ (service worker) โปรแกรมจึงเปิดไม่ได้:
+      เปิดหน้านี้ใน Chrome, Edge หรือ Firefox โดยตรง ไม่ใช้โหมดส่วนตัว และไม่เปิดจากในแอปอื่น เช่น LINE หรือ Facebook<br>
+      This browser blocks service workers, which the program needs. Open this page in Chrome, Edge or Firefox.
+    </div>
     <div class="rd-slow" id="rd-slow">
       ใช้เวลานานกว่าปกติ: ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต หรือลองรีเฟรชหน้าเว็บ (F5)
       และใช้ Chrome หรือ Edge รุ่นล่าสุด
@@ -147,9 +152,20 @@
       }, ok ? 300 : 0);
     }
 
+    // Shinylive cannot start without a service worker, and shows no error when the browser refuses one. Its script
+    // registers it as the page opens; the message goes away again if that was only slow.
+    function checkWorker() {
+      var show = function (no) { $("rd-nosw").style.display = no ? "block" : "none"; };
+      if (!("serviceWorker" in navigator)) return show(true);
+      navigator.serviceWorker.getRegistration().then(function (r) { show(!r); }, function () { show(true); });
+    }
+    if (!("serviceWorker" in navigator)) checkWorker();
+    var lastCheck = 0;
+
     var timer = setInterval(function () {
       var now = Date.now(), s = Math.floor((now - start) / 1000);
       $("rd-sec").textContent = s;
+      if (s >= 20 && s - lastCheck >= 5) { lastCheck = s; checkWorker(); }
       if (s >= 180) $("rd-slow").style.display = "block";
       // Shinylive's own error message must stay visible, so the cover goes away on an error as well
       if (document.querySelector(".loading-wrapper-error")) return finish(false, now);

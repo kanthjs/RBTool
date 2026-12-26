@@ -8,6 +8,7 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 First version for general use.
 
 ### Changed (2026-12-26)
+- Tukey and Dunnett after a mixed model: the intervals now use the error degrees of freedom (Satterthwaite; those of the ANOVA when the data are balanced) instead of the normal distribution, as PBTools. With 2 or 3 replicates the old intervals found a difference between equal genotypes in 10 to 20% of simulated trials instead of 5%. Fewer pairs may now be significant. The means and SE are unchanged; the PBTools intervals stay as an option, with a warning. The 95% confidence intervals in the plots of the means use these degrees of freedom too.
 - Likelihood ratio tests of variances (genotype, environment, GxE; also WAASB): the p-value is now half that of the chi-square test, because a variance cannot be negative; the old test was too strict. More variances may now be significant. The p-value of PBTools stays in its own column, "P (chi-square)" ("Pr(>Chisq)" for WAASB).
 - Shukla, PBTools model: Lower and Upper are now the 95% interval of each genotype's own SD, computed in closed form. The intervals of PBTools were much too wide for all genotypes but the first (GEN10: 192 to 2,515 instead of 424 to 1,137), and nlme computed them with an error that differed between computers. The estimates are unchanged.
 - Annicchiarico index: z = 0.674 (75% confidence), the default of metan, instead of 1.645. Its values and ranks change.
@@ -20,6 +21,7 @@ First version for general use.
 - Word report: it now has the warnings of the screen (data check, missing values, weights 1/SE²), the Thai summary and the notes on the tables, and lists only the settings that the chosen method uses.
 
 ### Fixed (2026-12-26)
+- A site where every plot has the same value (e.g. a disease score of 0 everywhere) stopped the single-environment and two-stage analyses of all sites ("not a positive definite matrix"), and LSD. That site is now left out, with a note.
 - Two-stage: the tables, plots, Excel file and Word report called the trait "Mean"; they now give its name. The Thai summaries of one-stage and two-stage name the trait too.
 - Combined ANOVA with environments fixed and a genotype missing in an environment: the LSD was empty and Tukey stopped. The genotype means are now adjusted with the additive model and tested with the pooled error, and a note names the empty cells (also with environments random).
 - LSD and DMRT compare plain means (agricolae). When plots are missing and these differ from the adjusted means of the analysis, a note now says so and for which genotypes.
@@ -45,6 +47,9 @@ First version for general use.
 - MTSI / MGIDI: genotypes called T1, T2, ... were shown with trait names in the MGIDI contributions.
 
 ### Added (2026-12-26)
+- Mixed models with genotype fixed (single environment, one-stage, two-stage): an F test of the genotypes. One-stage had only a chi-square test, which finds differences too often with few environments, and the others had none.
+- Heritability of Cullis et al. (2006) beside the usual one (single environment and one-stage, genotype random), for trials with missing plots.
+- Loading screen: when the browser blocks service workers (some private modes and in-app browsers), it now says so instead of loading without end.
 - GitHub runs the engine tests (`tests/testthat`) before every deploy, at the same time as the app tests; the site is not updated when one fails. Pull requests run the same tests.
 
 ### Added (2026-12-22)

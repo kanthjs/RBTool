@@ -2,9 +2,11 @@
 # genotypes), simultaneous confidence intervals at level 1 - alpha on a model with genotype fixed. A difference is
 # significant when its interval excludes 0; PBTools lists only those pairs (`all` keeps every pair).
 #   method "emmeans" (default, fast): emmeans contrasts, Tukey-Kramer intervals (studentized range) and Dunnett's
-#     intervals ("dunnettx" approximation); identical to the exact intervals for balanced data.
-#   method "multcomp" (as PBTools, slow): multcomp::glht single-step intervals; the critical value comes from the
-#     multivariate t distribution, computed numerically (seconds per environment with 15 genotypes).
+#     intervals ("dunnettx" approximation), with the error df: those of the analysis of variance, or for a mixed model
+#     the Satterthwaite df of each difference (pb_df.R).
+#   method "multcomp" (as PBTools, slow): multcomp::glht single-step intervals, computed numerically (seconds per
+#     environment with 15 genotypes). For a mixed model they use the normal distribution, so with few replicates they
+#     are too narrow: more than 5% of the trials without differences get a significant one.
 # Tukey also gives letter groups (multcompView::multcompLetters on the significant pairs), which PBTools does not;
 # sorted by mean, "a" for the highest, as LSD and DMRT.
 
@@ -18,6 +20,8 @@ pb_pairwise <- function(models, geno, type = c("Tukey", "Dunnett"), alpha = 0.05
   rows <- list(); letters <- list(); warn <- character()
   for (nm in names(models)) {
     m <- models[[nm]]
+    if (method == "multcomp" && inherits(m, "merMod") && !length(warn))
+      warn <- "The PBTools intervals of a mixed model use the normal distribution, as if the error variance were known. With few replicates or environments they are too narrow and more pairs come out different than the chosen alpha allows. The default intervals use the error degrees of freedom."
     lv <- levels(stats::model.frame(m)[[geno]])
     ctl <- if (type == "Dunnett") {
       ok <- control %in% lv
@@ -54,7 +58,8 @@ pb_pairwise <- function(models, geno, type = c("Tukey", "Dunnett"), alpha = 0.05
 
 # both helpers return Genotype i, Genotype j, Difference (i - j), Lower, Upper; Dunnett: j is the control
 pb_pairs_emmeans <- function(m, geno, type, alpha, control, lv) {
-  emm <- pb_quiet_df(suppressMessages(emmeans::emmeans(m, geno, lmer.df = "asymptotic")))
+  emm <- pb_emm(m, geno)
+  if (type == "Tukey" && inherits(m, "merMod")) return(pb_tukey_mixed(emm, lv, alpha))
   ct <- if (type == "Tukey") emmeans::contrast(emm, "revpairwise", adjust = "tukey")
         else emmeans::contrast(emm, "trt.vs.ctrl", ref = match(control, lv), adjust = "dunnettx")
   ci <- as.data.frame(stats::confint(ct, level = 1 - alpha, adjust = if (type == "Tukey") "tukey" else "dunnettx"))
@@ -62,6 +67,9 @@ pb_pairs_emmeans <- function(m, geno, type, alpha, control, lv) {
   # "-", "/" or only digits in the labels, and " - " inside a name cannot be told from the minus sign
   co <- as.matrix(stats::coef(ct)[, -1, drop = FALSE])
   lo <- grep("LCL$|lower.CL$", names(ci), value = TRUE); up <- grep("UCL$|upper.CL$", names(ci), value = TRUE)
+  if (type == "Tukey" && any(few <- is.nan(ci[[lo]]) & is.finite(ci$SE) & ci$df < 2)) {   # qtukey() needs 2 df
+    h <- pb_tukey_crit(alpha, length(lv), ci$df[few]) * ci$SE[few]; ci[[lo]][few] <- ci$estimate[few] - h; ci[[up]][few] <- ci$estimate[few] + h
+  }
   data.frame(`Genotype i` = lv[apply(co, 2, which.max)], `Genotype j` = lv[apply(co, 2, which.min)], Difference = ci$estimate,
              Lower = ci[[lo]], Upper = ci[[up]], check.names = FALSE)
 }

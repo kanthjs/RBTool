@@ -25,7 +25,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
   pb_check_cols(data, traits, geno, block, column, rep, env)
   data <- as.data.frame(data)
   skipped <- pb_skipped_envs(data, traits, env)
-  out <- list(info = list(), varcomp = list(), lrt = list(), geno = list(), env = list(), genoenv = list(), diag = list(), models = list(), formulas = list())
+  out <- list(info = list(), varcomp = list(), lrt = list(), ftest = list(), geno = list(), env = list(), genoenv = list(), diag = list(), models = list(), formulas = list())
   for (tr in traits) {
     d <- data; d[[tr]] <- pb_num(d[[tr]]); n_read <- nrow(d)
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
@@ -49,14 +49,15 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
     vc <- pb_varcomp(m)
     n_env <- nlevels(d[[env]])
     plots <- pb_harmonic(table(d[[geno]]))          # plots per genotype over all environments (r x e when balanced)
-    h2 <- NA_real_
+    h2 <- h2c <- NA_real_
     if (random) {
       s2g <- vc$Variance[vc$Group == geno]; s2ge <- vc$Variance[vc$Group == paste0(geno, ":", env)]; s2e <- vc$Variance[vc$Group == "Residual"]
       # PBTools divides s2e by plots * n_env, which counts the environments twice and gives a heritability that is too high
       h2 <- s2g / (s2g + s2ge / n_env + s2e / plots)
+      h2c <- pb_h2_cullis(m, geno)
       gm <- pb_blup(m, geno)
     } else {
-      gm <- pb_blue(m, geno); out$models[[tr]] <- m
+      gm <- pb_blue(m, geno); out$models[[tr]] <- m; out$ftest[[tr]] <- cbind(Trait = tr, pb_geno_f(m, geno))
     }
     # genotype x environment means: model prediction without the design terms (as PBTools: intercept + genotype +
     # environment + genotype x environment effects)
@@ -66,7 +67,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
     em <- stats::aggregate(d[[tr]], list(Environment = d[[env]]), function(x) c(N = length(x), Mean = mean(x), SD = stats::sd(x), Min = min(x), Max = max(x)))
     em <- data.frame(Environment = em$Environment, em$x)
     out$info[[tr]] <- data.frame(Trait = tr, `N read` = n_read, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
-                                 `Plots per genotype` = plots, Heritability = h2, check.names = FALSE)
+                                 `Plots per genotype` = plots, Heritability = h2, `Heritability (Cullis)` = h2c, check.names = FALSE)
     out$varcomp[[tr]] <- cbind(Trait = tr, vc)
     out$lrt[[tr]] <- cbind(Trait = tr, lr)
     out$geno[[tr]] <- cbind(Trait = tr, gm)
@@ -75,7 +76,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
     out$diag[[tr]] <- pb_diag_frame(m, tr)
     out$formulas[[tr]] <- gsub("`", "", f1)
   }
-  res <- lapply(out[c("info", "varcomp", "lrt", "geno", "env", "genoenv", "diag")], pb_bind)
+  res <- lapply(out[c("info", "varcomp", "lrt", "ftest", "geno", "env", "genoenv", "diag")], pb_bind)
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$random <- random; res$method <- "one-stage"
   res$descriptive <- pb_descriptive(data, traits)
   res$missing <- c(skipped, pb_missing_notes(res$info))
@@ -127,7 +128,7 @@ pb_two_stage <- function(stage1, mean = "Mean", se = "SE", error_var = "ErrorVar
   res <- list(info = data.frame(Trait = tr, `N read` = n_read, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
                                 `Reps (harmonic mean over environments)` = num_rep, `Pooled error variance` = pooled_err,
                                 Weight = switch(weight, none = "none", stderr = "1/SE^2", gxe = "1/(GxE variance + variance of the mean)"), Heritability = h2, check.names = FALSE),
-              varcomp = cbind(Trait = tr, vc), lrt = if (!is.null(lr)) cbind(Trait = tr, lr), geno = cbind(Trait = tr, gm),
+              varcomp = cbind(Trait = tr, vc), lrt = if (!is.null(lr)) cbind(Trait = tr, lr), ftest = if (!random) cbind(Trait = tr, pb_geno_f(m, geno)), geno = cbind(Trait = tr, gm),
               env = cbind(Trait = tr, em), genoenv = NULL, diag = pb_diag_frame(m, tr),
               models = if (!random) stats::setNames(list(m), tr), formulas = gsub("`", "", f1), random = random, method = "two-stage",
               descriptive = pb_descriptive(stage1, mean))
