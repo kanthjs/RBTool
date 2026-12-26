@@ -14,8 +14,12 @@ First version for general use.
 - Word report, one-stage and two-stage: the heritability formula now has the GxE variance, and the report says not to use the heritability of the two-stage analysis weighted by 1/SE².
 - AMMI: the PCs are tested with the F_R test (Cornelius 1993; Piepho 1995) instead of Gollob's F, which called PC1 significant in 19-66% of simulated data sets without any GxE. Fewer PCs may now be significant. The ANOVA table has the degrees of freedom of the test. Percentages, scores and ASV are unchanged.
 - GGE biplot, Thai reading: it now gives the F test of GxE and speaks of crossover only when GxE is significant, as something to check; the environments that are alike or opposite are found from the real correlations of the genotype means, not from the angles.
+- Word report: it now has the warnings of the screen (data check, missing values, weights 1/SE²), the Thai summary and the notes on the tables, and lists only the settings that the chosen method uses.
 
 ### Fixed (2026-12-26)
+- Word report: the Method paragraph always said that means were compared with Tukey or Dunnett from multcomp. It now names the comparison that was made (Tukey, Dunnett and its control, LSD or DMRT), the alpha and the package used (emmeans by default), or says that there was none; the likelihood ratio test is mentioned only when it was made.
+- After a run that failed, the Excel download still had the mean comparisons of the run before.
+- Methods page, guide and CITATION.cff: removed an F test of Shukla's variance, ggsave() and `method =` arguments that do not exist, said that the Cullis heritability is not computed, and added agricolae.
 - AMMI: the Total row counted the interaction twice (e.g. 634 instead of 494 degrees of freedom).
 - Stability statistics stopped with "'x' and 'w' must have the same length" when fewer than two AMMI terms were significant; AMMI then left out the ASV table without a message.
 - About once in 900 starts of the app, Methods (or another tab) opened a blank page, because two sets of tabs had the same random number.

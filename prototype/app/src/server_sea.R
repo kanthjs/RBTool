@@ -107,13 +107,14 @@ live_server("sea", sea_plot_obj)
 sea_diag_fn <- diag_server("sea", reactive(rv$sea))
 output$sea_data <- renderUI(data_preview_ui(sea_dat()$d))
 
-sea_tables <- function() { r <- rv$sea; x <- sea_pw()
+sea_tables <- function() { r <- rv$sea; req(r); x <- sea_pw()
   Filter(Negate(is.null), list(`Descriptive statistics` = r$descriptive, Summary = r$summary, ANOVA = r$anova, Means = r$means, `Variance components` = r$varcomp, LRT = r$lrt, SED = r$sed,
                                `Pairwise comparisons` = x$table, `Letter groups` = x$letters, `Comparison statistics` = x$stats)) }
 output$dl_sea_xlsx <- downloadHandler("pbtools_single_environment.xlsx", function(file) write_xlsx_tables(sea_tables(), file))
 output$dl_sea_doc <- downloadHandler("pbtools_single_environment_report.doc", function(file) {
   r <- rv$sea; req(r)
-  make_report(file, "Single-environment analysis", rv$sea_name, rv$sea_set, method_text("sea", r), sea_tables(),
+  make_report(file, "Single-environment analysis", rv$sea_name, rv$sea_set, paste0(method_text("sea", r), compare_text(sea_pw(), r$random)), sea_tables(),
+              summary = sub(" ใช้แท็บ Mean comparison .*$", "", sea_thai(r)), warnings = run_warnings("sea", sea_pw()),
               plot = tryCatch(with_font("sea", sea_plot_obj()), error = function(e) NULL), diag = sea_diag_fn,
-              pkgs = c(if (!identical(r$method, "anova")) "lme4", "emmeans", if (!is.null(sea_pw())) (if (isTRUE(sea_pw()$classic)) "agricolae" else "multcomp")))
+              pkgs = c(if (!identical(r$method, "anova")) "lme4", if (!isTRUE(r$random)) "emmeans", compare_pkgs(sea_pw())))
 })

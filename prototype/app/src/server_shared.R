@@ -70,12 +70,15 @@ diag_server <- function(p, res_fn) {
   plot_fn
 }
 
+# the warnings above the results of screen p, for its Word report: data check, missing values, comparison of means
+run_warnings <- function(p, pw = NULL) c(rv[[paste0(p, "_check")]]$problems, rv[[p]]$missing, pw$warning)
+
 # Tukey / Dunnett comparisons of a screen
 pw_server <- function(p, res_fn, geno_fn) {
   pw <- reactiveVal(NULL); pw_err <- reactiveVal(NULL)
   observe({ r <- res_fn(); g <- if (!is.null(r$means)) r$means$Genotype else r$geno$Genotype
     updateSelectizeInput(session, paste0(p, "_pw_control"), choices = sort(unique(g)), selected = sort(unique(g))[1]) })
-  observeEvent(res_fn(), { pw(NULL); pw_err(NULL) })
+  observeEvent(res_fn(), { pw(NULL); pw_err(NULL) }, ignoreNULL = FALSE)   # also when the new run fails (NULL)
   observeEvent(input[[paste0("go_", p, "_pw")]], {
     ty <- input[[paste0(p, "_pw_type")]]
     r <- run_safe(withProgress(message = "Comparing means", value = 0.5, if (ty %in% c("LSD", "DMRT"))
