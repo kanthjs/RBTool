@@ -52,7 +52,7 @@ Open: (1) decompile the installed jar (`java -jar cfr-0.152.jar RJavaManager1.0.
 | `ssa.test` (7 designs, fixed / random, excludeCheck) | `pb_sea` | `lme4::lmer` with the PBTools design terms, `emmeans::emmeans(lmer.df = "asymptotic")`, `coef()` for BLUPs, `anova(refit = FALSE)` for the LRT | identical (BLUE, SE, BLUP, H2, LRT) |
 | `DescriptiveStatistics` (dialog option "Descriptive statistics": nnmiss, mean, sd; by environment in single environment, `grp = NULL` in one-stage and two-stage) | `pb_descriptive` | base R | identical |
 | `ssa.pairwise` | `pb_pairwise` | default `emmeans::contrast` (Tukey-Kramer, `dunnettx`); `method = "multcomp"`: `multcomp::glht` single-step, as PBTools; letters by `multcompView::multcompLetters` (not in PBTools) | multcomp: identical intervals with the same seed; emmeans: same pairs and differences, interval widths within 1% (identical for balanced data) |
-| `GEOneStage.test` | `pb_one_stage` | lme4, emmeans, `predict(re.form)` for GxE means | identical |
+| `GEOneStage.test` | `pb_one_stage` | lme4, emmeans, `predict(re.form)` for GxE means | identical, except the heritability (see below) |
 | `GETwoStage.test` | `pb_two_stage` | lme4 with weights, emmeans | identical (in lme4 1.x terms, see below) |
 | `stability.analysis` regression | `pb_fw` (Finlay-Wilkinson), `pb_er` (Eberhart-Russell) | `metan::ge_reg` | identical slopes; metan reports s2di = PBTools MSDev - pooled error / reps (checked) |
 | `stability.analysis` shukla | `pb_shukla` | `metan::Shukla`; PBTools form with `nlme::gls(varIdent)` | PBTools form identical; metan uses Shukla's (1972) formula (different statistic) |
@@ -78,6 +78,7 @@ Notes:
 ## Known differences from PBTools 1.1 (old lme4 / nlme), all documented in the app's Methods page
 
 - **Weighted two-stage (1/SE²)**: old lme4 scaled the random-effect variances and the SEs of means by 1/mean(w) (x3502 and x59 in the example). **Decision (user, 2026-11-03): follow lme4 1.x.** Means agree.
+- **Heritability of the one-stage analysis**: PBTools uses s2g / (s2g + s2ge/e + s2e/(n e)) with n the plots per genotype over all environments, which divides the error by the number of environments twice. **Decision (user, 2026-12-26): the engine uses s2e/n**, the usual entry-mean formula, as `metan` (h2mg). The two-stage formula was already right (its r is per environment). `scripts/compare_engine_met.R` compares PBTools with its own formula.
 - **LRT of a fixed genotype term (one-stage)**: old lme4 stopped at a worse ML optimum (logLik -182.31 vs -181.11; Chisq 22.6 vs 25.0).
 - **Singular fits**: old gives exactly 0, new 1e-3..1e-8 for a variance on the boundary; p-values of LRTs with Chisq ~ 0 differ (0.915 vs 0.9999).
 - **Shukla interval bounds** differ between nlme 3.1-104 and 3.1-168; estimates agree.

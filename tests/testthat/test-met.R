@@ -25,7 +25,13 @@ for (i in seq_along(met_cases)) {
       expect_equal(e$varcomp$Variance, ref$varcomp$Variance, tolerance = 1e-5)
       expect_equal(e$lrt$Chisq, ref$lrt$Chisq, tolerance = 1e-5)
       expect_equal(e$genoenv$Mean, ref$genoenv$Mean, tolerance = 1e-6)
-      if (x[[10]]) expect_equal(e$info$Heritability, ref$info$Heritability, tolerance = 1e-6)
+      if (x[[10]]) {   # the pinned values follow PBTools, which divides the error by the number of environments twice
+        h <- vapply(x[[3]], function(tr) { v <- e$varcomp[e$varcomp$Trait == tr, ]; v <- setNames(v$Variance, v$Group); i <- e$info[e$info$Trait == tr, ]
+          g <- v[[x[[4]]]]; ge <- v[[paste0(x[[4]], ":", x[[5]])]] / i$Environments
+          c(g / (g + ge + v[["Residual"]] / i$`Plots per genotype`), g / (g + ge + v[["Residual"]] / (i$`Plots per genotype` * i$Environments))) }, c(0, 0))
+        expect_equal(e$info$Heritability, unname(h[1, ]), tolerance = 1e-10)
+        expect_equal(unname(h[2, ]), ref$info$Heritability, tolerance = 1e-6)
+      }
     })
   })
 }
@@ -62,4 +68,15 @@ test_that("pb_two_stage sets a negative GxE variance to 0, as PBTools", {
   h2 <- s2g / (s2g + pooled / (inf$`Reps (harmonic mean over environments)` * inf$Environments))
   expect_equal(inf$Heritability, h2, tolerance = 1e-10)
   expect_true(inf$Heritability >= 0 && inf$Heritability <= 1)
+})
+
+test_that("one-stage heritability equals metan's entry-mean heritability", {
+  for (tr in c("Yield", "Y2")) {
+    d <- rcb; set.seed(3); g <- as.integer(factor(d$Genotype))
+    d$Y2 <- 50 + 4 * rnorm(15)[g] + rnorm(nrow(d), 0, 6)   # a trait with a clear genetic variance
+    o <- pb_one_stage(d, tr, "Genotype", "Env", "RCB", "Block", random = TRUE)
+    expect_equal(o$info$`Plots per genotype`, 33)
+    w <- pb_waasb(d, tr, "Genotype", "Env", "Block")$estimates
+    expect_equal(o$info$Heritability, w$Values[w$Parameters == "h2mg"], tolerance = 0.01)
+  }
 })

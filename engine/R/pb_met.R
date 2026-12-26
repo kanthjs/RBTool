@@ -48,11 +48,12 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
                 pb_lrt(pb_fit(drop_term(f1, ge), d), m, label = "Genotype x Environment"))
     vc <- pb_varcomp(m)
     n_env <- nlevels(d[[env]])
-    reps <- pb_harmonic(table(d[[geno]]))           # PBTools: replicates per genotype over all environments
+    plots <- pb_harmonic(table(d[[geno]]))          # plots per genotype over all environments (r x e when balanced)
     h2 <- NA_real_
     if (random) {
       s2g <- vc$Variance[vc$Group == geno]; s2ge <- vc$Variance[vc$Group == paste0(geno, ":", env)]; s2e <- vc$Variance[vc$Group == "Residual"]
-      h2 <- s2g / (s2g + s2ge / n_env + s2e / (reps * n_env))
+      # PBTools divides s2e by plots * n_env, which counts the environments twice and gives a heritability that is too high
+      h2 <- s2g / (s2g + s2ge / n_env + s2e / plots)
       gm <- pb_blup(m, geno)
     } else {
       gm <- pb_blue(m, geno); out$models[[tr]] <- m
@@ -65,7 +66,7 @@ pb_one_stage <- function(data, traits, geno, env, design = "RCB", block, column 
     em <- stats::aggregate(d[[tr]], list(Environment = d[[env]]), function(x) c(N = length(x), Mean = mean(x), SD = stats::sd(x), Min = min(x), Max = max(x)))
     em <- data.frame(Environment = em$Environment, em$x)
     out$info[[tr]] <- data.frame(Trait = tr, `N read` = n_read, `N used` = nrow(d), Environments = n_env, Genotypes = nlevels(d[[geno]]),
-                                 `Reps per genotype` = reps, Heritability = h2, check.names = FALSE)
+                                 `Plots per genotype` = plots, Heritability = h2, check.names = FALSE)
     out$varcomp[[tr]] <- cbind(Trait = tr, vc)
     out$lrt[[tr]] <- cbind(Trait = tr, lr)
     out$geno[[tr]] <- cbind(Trait = tr, gm)
@@ -187,7 +188,7 @@ pb_combined_anova <- function(data, traits, geno, env, block, env_random = TRUE)
     em <- data.frame(Environment = em$Environment, em$x)
     ge <- stats::aggregate(d[[tr]], list(d[[geno]], d[[env]]), mean)
     out$info[[tr]] <- data.frame(Trait = tr, `N read` = n_read, `N used` = nrow(d), Environments = nlevels(d[[env]]), Genotypes = nlevels(d[[geno]]),
-      `Reps per genotype` = pb_harmonic(table(d[[geno]])), `Grand mean` = gmean, `CV (%)` = 100 * sqrt(mse) / gmean,
+      `Plots per genotype` = pb_harmonic(table(d[[geno]])), `Grand mean` = gmean, `CV (%)` = 100 * sqrt(mse) / gmean,
       `Average SED` = mean(sed), `LSD (5%)` = stats::qt(0.975, stats::df.residual(mc)) * mean(sed), check.names = FALSE)
     out$anova[[tr]] <- an
     out$errors[[tr]] <- er

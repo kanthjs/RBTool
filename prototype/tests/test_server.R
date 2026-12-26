@@ -71,6 +71,7 @@ testServer(app, {
   check(grepl("Genotype x Environment", html(output$met_results)) && !grepl("key-stat", html(output$met_results)), "one-stage: GxE test in the results, no key-number cards")
   check(nrow(rv$met$descriptive) == 1 && rv$met$descriptive$`N non-missing` == 495 && grepl("Descriptive statistics", html(output$met_results)),
         "one-stage: descriptive statistics of all plots (n = 495)")
+  check(grepl("s2ge / e", doc_text(output$dl_met_doc), fixed = TRUE), "one-stage: the report gives the heritability formula with GxE")
   session$setInputs(met_method = "mixed", met_stage = "two", met_weight = "none")
   go("go_met", met_random = "fixed")
   check(is.null(rv$met_err) && nrow(rv$met$stage1) == 165, paste("two-stage from plot data: 165 stage-1 means", rv$met_err))

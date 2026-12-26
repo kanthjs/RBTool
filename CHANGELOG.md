@@ -7,6 +7,11 @@ All notable changes to RBTool. Dates are when the change was made; versions foll
 
 First version for general use.
 
+### Changed (2026-12-26)
+- One-stage, genotype random: the heritability was too high, because the error variance was divided by the number of environments twice, as in PBTools. It now follows the formula shown in the app, s2g / (s2g + s2ge/e + s2e/(r e)), and agrees with metan; it no longer agrees with PBTools. BLUPs, variances and tests do not change. The two-stage analysis was not affected.
+- "Reps per genotype" in the multi-environment summary is now called "Plots per genotype": it counts the plots of all environments.
+- Word report, one-stage and two-stage: the heritability formula now has the GxE variance, and the report says not to use the heritability of the two-stage analysis weighted by 1/SE².
+
 ### Fixed (2026-12-26)
 - Stability statistics: ASV and WAASB (and the rank of ASV) were given to the wrong genotypes when the names mix upper and lower case (e.g. RD6, kdml105), because metan::ge_stats joins tables sorted in two orders.
 - Files (.csv, .txt): genotype codes are kept as typed. Before, 001 became 1, 1E2 became 100, T became TRUE, and 1.1 and 1.10 became one genotype.

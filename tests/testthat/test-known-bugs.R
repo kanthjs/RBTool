@@ -4,14 +4,6 @@
 known_bug <- function(what) skip_if_not(identical(Sys.getenv("RBTOOL_KNOWN_BUGS"), "1"), paste("known bug not fixed yet:", what))
 rcb <- read.csv(file.path(repo_root, "prototype/app/examples/rcb_11sites.csv"))
 
-test_that("one-stage heritability divides the error by the plots per genotype once", {
-  known_bug("reps already counts all environments and is multiplied by n_env again (as PBTools)")
-  o <- pb_one_stage(rcb, "Yield", "Genotype", "Env", "RCB", "Block", random = TRUE)
-  v <- setNames(o$varcomp$Variance, o$varcomp$Group)
-  h2 <- v["Genotype"] / (v["Genotype"] + v["Genotype:Env"] / 11 + v["Residual"] / 33)
-  expect_equal(o$info$Heritability, unname(h2), tolerance = 1e-6)
-})
-
 test_that("the AMMI Total row counts the interaction once", {
   known_bug("metan adds the PC rows to GEN:ENV in the total")
   a <- pb_ammi(rcb, "Yield", "Genotype", "Env", "Block")$anova
