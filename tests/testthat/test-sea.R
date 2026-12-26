@@ -19,19 +19,21 @@ sea_cases <- list(
   list("Latinized row-column, fixed", dc$rcl, "Y", "Geno", "LatinRowCol", "Row", "Col", "Rep", NULL, FALSE, FALSE)
 )
 
+# The pinned values come from Windows. lme4 stops its search at slightly different points on other systems (Linux on
+# GitHub: means differ by up to 1e-5 and variances by up to 5e-4 of their size), so the tolerances are 1e-4 and 1e-3.
 for (i in seq_along(sea_cases)) {
   local({
     x <- sea_cases[[i]]
     ref <- pin$sea[[i]]
     test_that(paste("pb_sea matches pinned values:", x[[1]]), {
       e <- pb_sea(x[[2]], x[[3]], x[[4]], x[[5]], x[[6]], x[[7]], x[[8]], x[[9]], random = x[[10]], exclude_check = x[[11]])
-      expect_equal(e$summary$`Error variance`, ref$summary$`Error variance`, tolerance = 1e-6)
-      expect_equal(e$means$Mean, ref$means$Mean, tolerance = 1e-6)
+      expect_equal(e$summary$`Error variance`, ref$summary$`Error variance`, tolerance = 1e-3)
+      expect_equal(e$means$Mean, ref$means$Mean, tolerance = 1e-4)
       if (x[[10]]) {
-        expect_equal(e$summary$Heritability, ref$summary$Heritability, tolerance = 1e-6)
-        expect_equal(e$lrt$Chisq, ref$lrt$Chisq, tolerance = 1e-5)
+        expect_equal(e$summary$Heritability, ref$summary$Heritability, tolerance = 1e-3)
+        expect_equal(e$lrt$Chisq, ref$lrt$Chisq, tolerance = 1e-3)
       } else {
-        expect_equal(e$means$SE, ref$means$SE, tolerance = 1e-6)
+        expect_equal(e$means$SE, ref$means$SE, tolerance = 1e-4)
       }
     })
   })

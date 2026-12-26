@@ -43,7 +43,7 @@ First version for general use.
 - MTSI / MGIDI: genotypes called T1, T2, ... were shown with trait names in the MGIDI contributions.
 
 ### Added (2026-12-26)
-- GitHub runs the engine tests (`tests/testthat`) before every deploy, at the same time as the app tests; the site is not updated when one fails.
+- GitHub runs the engine tests (`tests/testthat`) before every deploy, at the same time as the app tests; the site is not updated when one fails. Pull requests run the same tests.
 
 ### Added (2026-12-22)
 - Data check under the variable pickers of every screen, before Run, and again above the results when it finds something: cells that are not numbers (with their row), the same genotype twice in a block, names that differ only in case or spaces, rows without a genotype / environment / block, and missing genotype x environment cells. It only reports; the data are not changed.
