@@ -107,43 +107,49 @@ home_ui <- div(
 
 source("methods.R", local = TRUE) # methods_ui, about_ui
 
-ui <- bslib::page_navbar(
-  title = tags$span(
-    icon("seedling"),
-    app_name,
-    tags$span(class = "badge bg-light text-danger", "beta")
-  ),
-  window_title = app_name,
-  id = "nav",
-  theme = bslib::bs_theme(version = 5),
-  fillable = FALSE,
-  lang = "th",
-  navbar_options = bslib::navbar_options(bg = brand[["main"]], theme = "dark"),
-  header = tags$head(
-    google_sans_link,
-    tags$script(HTML(copy_js)),
-    tags$script(HTML(stale_js)),
-    tags$script(HTML(download_js)),
-    tags$style(HTML(app_css)),
-    useBusyIndicators()
-  ),
-  tabPanel("Home", home_ui),
-  tabPanel("Single environment", sea_ui, value = "sea"),
-  tabPanel("Multi-environment", met_ui, value = "met"),
-  tabPanel("GxE & stability", gxe_ui, value = "gxe"),
-  bslib::nav_spacer(),
-  bslib::nav_item(actionLink(
-    "open_feedback",
-    tagList(icon("comment-dots"), " ส่งข้อเสนอแนะ"),
-    class = "nav-link text-white fw-semibold"
-  )),
-  bslib::nav_menu(
-    "Info",
-    align = "right",
-    tabPanel("Methods", methods_ui),
-    tabPanel("About", about_ui)
+# Shiny gives each set of tabs a random number, and two sets can get the same one (about 1 start in 900): a click on
+# Methods then opened a tab of an analysis screen and the page stayed blank. Draw the numbers again until they differ.
+repeat {
+  ui <- bslib::page_navbar(
+    title = tags$span(
+      icon("seedling"),
+      app_name,
+      tags$span(class = "badge bg-light text-danger", "beta")
+    ),
+    window_title = app_name,
+    id = "nav",
+    theme = bslib::bs_theme(version = 5),
+    fillable = FALSE,
+    lang = "th",
+    navbar_options = bslib::navbar_options(bg = brand[["main"]], theme = "dark"),
+    header = tags$head(
+      google_sans_link,
+      tags$script(HTML(copy_js)),
+      tags$script(HTML(stale_js)),
+      tags$script(HTML(download_js)),
+      tags$style(HTML(app_css)),
+      useBusyIndicators()
+    ),
+    tabPanel("Home", home_ui),
+    tabPanel("Single environment", sea_ui, value = "sea"),
+    tabPanel("Multi-environment", met_ui, value = "met"),
+    tabPanel("GxE & stability", gxe_ui, value = "gxe"),
+    bslib::nav_spacer(),
+    bslib::nav_item(actionLink(
+      "open_feedback",
+      tagList(icon("comment-dots"), " ส่งข้อเสนอแนะ"),
+      class = "nav-link text-white fw-semibold"
+    )),
+    bslib::nav_menu(
+      "Info",
+      align = "right",
+      tabPanel("Methods", methods_ui),
+      tabPanel("About", about_ui)
+    )
   )
-)
+  if (!anyDuplicated(tabset_ids(ui))) break
+  source("src/ui_screens.R", local = TRUE)
+}
 
 server <- function(input, output, session) {
   rv <- reactiveValues()

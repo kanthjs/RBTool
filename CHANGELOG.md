@@ -12,8 +12,14 @@ First version for general use.
 - One-stage, genotype random: the heritability was too high, because the error variance was divided by the number of environments twice, as in PBTools. It now follows the formula shown in the app, s2g / (s2g + s2ge/e + s2e/(r e)), and agrees with metan; it no longer agrees with PBTools. BLUPs, variances and tests do not change. The two-stage analysis was not affected.
 - "Reps per genotype" in the multi-environment summary is now called "Plots per genotype": it counts the plots of all environments.
 - Word report, one-stage and two-stage: the heritability formula now has the GxE variance, and the report says not to use the heritability of the two-stage analysis weighted by 1/SE².
+- AMMI: the PCs are tested with the F_R test (Cornelius 1993; Piepho 1995) instead of Gollob's F, which called PC1 significant in 19-66% of simulated data sets without any GxE. Fewer PCs may now be significant. The ANOVA table has the degrees of freedom of the test. Percentages, scores and ASV are unchanged.
+- GGE biplot, Thai reading: it now gives the F test of GxE and speaks of crossover only when GxE is significant, as something to check; the environments that are alike or opposite are found from the real correlations of the genotype means, not from the angles.
 
 ### Fixed (2026-12-26)
+- AMMI: the Total row counted the interaction twice (e.g. 634 instead of 494 degrees of freedom).
+- Stability statistics stopped with "'x' and 'w' must have the same length" when fewer than two AMMI terms were significant; AMMI then left out the ASV table without a message.
+- About once in 900 starts of the app, Methods (or another tab) opened a blank page, because two sets of tabs had the same random number.
+- The note on missing values of one-stage and two-stage analyses showed the number of environments as an environment name ("Yield in 3").
 - Stability statistics: ASV and WAASB (and the rank of ASV) were given to the wrong genotypes when the names mix upper and lower case (e.g. RD6, kdml105), because metan::ge_stats joins tables sorted in two orders.
 - Files (.csv, .txt): genotype codes are kept as typed. Before, 001 became 1, 1E2 became 100, T became TRUE, and 1.1 and 1.10 became one genotype.
 - A corrected file uploaded under the same name: the old results were not marked as out of date.

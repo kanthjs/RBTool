@@ -130,6 +130,16 @@ testServer(app, {
   # ---- GxE ----
   ui_html <- as.character(gxe_ui)
   check(all(vapply(c("Stability", "Multivariate biplots", "Modern BLUP &amp; multi-trait selection"), function(h) grepl(sprintf("radio-group-title\">%s<", h), ui_html), NA)), "GxE: methods grouped under three headings")
+  # ---- tabs: two sets with the same number open each other's pages ----
+  check(length(tabset_ids(ui)) == 5 && !anyDuplicated(tabset_ids(ui)), "tabs: the navigation bar, Info and the three screens have numbers of their own")
+  t1 <- tabsetPanel(tabPanel("a", "1")); check(anyDuplicated(tabset_ids(tagList(t1, div(t1)))) > 0, "tabs: a repeated number is found")
+  # ---- reading of the GGE biplot: with and without GxE ----
+  yes <- unlist(gge_reading(pb_gge(read.csv("examples/rcb_11sites.csv"), "Yield", "Genotype", "Env", "Block")))
+  check(any(grepl("G×E มีนัยสำคัญ", yes)) && any(grepl("คู่ที่คล้ายกันที่สุด: E7-E8 (r = 0.93)", yes, fixed = TRUE)), "GGE reading: GxE is significant; the most similar sites are E7 and E8")
+  set.seed(5); d0 <- expand.grid(R = 1:2, G = paste0("G", 1:5), E = paste0("E", 1:4)); d0$Y <- 50 + rnorm(40, 0, 3)
+  no <- unlist(gge_reading(pb_gge(d0, "Y", "G", "E", "R")))
+  check(any(grepl("G×E ไม่มีนัยสำคัญ", no)) && any(grepl("ยังสรุปไม่ได้ว่ามีการสลับลำดับ", no)), "GGE reading: no crossover claimed without GxE")
+  check(any(grepl("มีนัยสำคัญ 0 องค์ประกอบ", unlist(ammi_reading(pb_ammi(d0, "Y", "G", "E", "R"))))), "AMMI reading: no significant PC without GxE")
   session$setInputs(gxe_src = "ex", gxe_example = "rcb11", gge_type = "1", gge_scaling = "none", gge_svp = "symmetrical", ammi_type = "2", shukla_pbtools = TRUE)
   for (k in c("fw", "er", "shukla", "stats", "ammi", "gge")) {
     go("go_gxe", gxe_kind = k, gxe_trait = "Yield", gxe_geno = "Genotype", gxe_env = "Env", gxe_rep = "Block")

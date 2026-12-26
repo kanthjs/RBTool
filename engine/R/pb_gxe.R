@@ -73,38 +73,77 @@ pb_shukla_gls <- function(cell) {
   out
 }
 
-# Several stability statistics in one table (metan::ge_stats), with ranks. ge_stats puts tables sorted by locale ("cp1",
-# "IR64", "RD6") and tables sorted by character code ("IR64", "RD6", "cp1") side by side without matching the names, which
-# gave ASV and WAASB to the wrong genotypes; with the codes G0001, G0002, ... both orders are the same.
+# Several stability statistics in one table, with ranks: the statistics of metan::ge_stats, each from its own metan
+# function. ge_stats itself stops when fewer than two AMMI terms are significant (in metan::ammi_indexes), and it joins
+# tables sorted in different orders without matching the names; here every value is matched by genotype. The genotypes
+# are coded G0001, G0002, ... while metan runs, so that no name can be changed or sorted differently.
+# prob = 0.05 (z = 1.645) for the Annicchiarico index, as ge_stats; metan::Annicchiarico alone has 0.25.
 pb_stability_stats <- function(data, trait, geno, env, rep) {
   d <- pb_gxe_data(data, trait, geno, env, rep)
-  lv <- levels(d$GEN); levels(d$GEN) <- sprintf("G%04d", seq_along(lv))
-  s <- as.data.frame(pb_metan(metan::ge_stats(d, ENV, GEN, REP, Y, verbose = FALSE))$Y)
-  s$GEN <- lv[match(as.character(s$GEN), levels(d$GEN))]
-  keep <- c(Genotype = "GEN", Mean = "Y", `CV (%)` = "CV", `Wricke ecovalence` = "Ecoval", `Shukla variance` = "Shukla",
-            `Slope b1` = "bij", `Deviation s2di` = "Sij", `R2 of regression` = "R2", `Annicchiarico Wi (%)` = "Wi_g",
-            `Lin & Binns superiority Pi` = "Pi_a", `AMMI stability value (ASV)` = "ASV", WAASB = "WAASB")
-  keep <- keep[keep %in% names(s)]
-  tab <- stats::setNames(s[, keep], names(keep)); tab$Genotype <- as.character(tab$Genotype)
-  ranks <- c(`Rank: mean` = "Y_R", `Rank: ecovalence` = "Ecoval_R", `Rank: Shukla` = "Shukla_R", `Rank: Annicchiarico` = "Wi_g_R", `Rank: superiority` = "Pi_a_R", `Rank: ASV` = "ASV_R")
-  ranks <- ranks[ranks %in% names(s)]
-  list(table = tab, ranks = cbind(Genotype = tab$Genotype, stats::setNames(s[, ranks], names(ranks))), trait = trait)
+  lv <- levels(d$GEN); code <- sprintf("G%04d", seq_along(lv)); levels(d$GEN) <- code
+  at <- function(t, col, by = "GEN") t[[col]][match(code, as.character(t[[by]]))]
+  eco <- pb_metan(metan::ecovalence(d, ENV, GEN, REP, Y, verbose = FALSE))$Y
+  shu <- pb_metan(metan::Shukla(d, ENV, GEN, REP, Y, verbose = FALSE))$Y
+  reg <- pb_metan(metan::ge_reg(d, ENV, GEN, REP, Y, verbose = FALSE))$Y$regression
+  ann <- pb_metan(metan::Annicchiarico(d, ENV, GEN, REP, Y, prob = 0.05, verbose = FALSE))$Y$general
+  sup <- pb_metan(metan::superiority(d, ENV, GEN, Y, verbose = FALSE))$Y$index
+  asv <- pb_asv(pb_metan(metan::performs_ammi(d, ENV, GEN, REP, Y, verbose = FALSE))$Y)
+  wsb <- pb_metan(metan::waasb(d, ENV, GEN, REP, Y, verbose = FALSE))$Y$model; wsb <- wsb[wsb$type == "GEN", ]
+  cell <- tapply(d$Y, list(d$GEN, d$ENV), mean); m <- unname(rowMeans(cell))
+  tab <- data.frame(Genotype = lv, Mean = m, `CV (%)` = unname(100 * apply(cell, 1, stats::sd) / m), `Wricke ecovalence` = at(eco, "Ecoval"),
+                    `Shukla variance` = at(shu, "ShuklaVar"), `Slope b1` = at(reg, "b1"), `Deviation s2di` = at(reg, "s2di"),
+                    `R2 of regression` = at(reg, "R2"), `Annicchiarico Wi (%)` = at(ann, "Wi"), `Lin & Binns superiority Pi` = at(sup, "Pi_a"),
+                    `AMMI stability value (ASV)` = at(asv, "ASV", "Genotype"), WAASB = at(wsb, "WAASB", "Code"), check.names = FALSE)
+  ranks <- data.frame(Genotype = lv, `Rank: mean` = rank(-tab$Mean), `Rank: ecovalence` = rank(tab$`Wricke ecovalence`), `Rank: Shukla` = rank(tab$`Shukla variance`),
+                      `Rank: Annicchiarico` = rank(-tab$`Annicchiarico Wi (%)`), `Rank: superiority` = rank(tab$`Lin & Binns superiority Pi`),
+                      `Rank: ASV` = rank(tab$`AMMI stability value (ASV)`), check.names = FALSE)
+  list(table = tab, ranks = ranks, trait = trait)
 }
 
-# AMMI (metan::performs_ammi): ANOVA with the PC terms, genotype and environment scores
+# AMMI stability value (Purchase et al. 2000) and yield stability index of one trait of metan::performs_ammi, as
+# metan::ammi_indexes, which stops when fewer than two terms are significant
+pb_asv <- function(r) {
+  g <- as.data.frame(r$model); g <- g[g$type == "GEN", ]; ss <- r$PCA$`Sum Sq`
+  asv <- sqrt((ss[1] / ss[2] * g$PC1)^2 + g$PC2^2); ry <- rank(-g$Y); ra <- rank(asv)
+  data.frame(Genotype = as.character(g$Code), Mean = g$Y, `Rank: mean` = ry, ASV = asv, `Rank: ASV` = ra, `Yield stability index (ssiASV)` = ra + ry, check.names = FALSE)
+}
+
+# AMMI (metan::performs_ammi): ANOVA with the PC terms, genotype and environment scores.
+# Test of the terms: F_R (Cornelius 1993; Piepho 1995), not the F of metan with Gollob's degrees of freedom, which finds
+# a significant PC1 in 19-66% of the data sets without any GxE. F_R of PC k tests the interaction left after the first
+# k - 1 terms: F = (sum of squares of PC k, k + 1, ...) / ((g - k)(e - k)) / error mean square; for PC1 it is the
+# F test of the whole interaction. n_sig counts the terms up to the first one with p >= 0.05.
+# Total: metan adds the PC rows to GEN:ENV, of which they are parts.
 pb_ammi <- function(data, trait, geno, env, rep) {
   d <- pb_gxe_data(data, trait, geno, env, rep)
   a <- pb_metan(metan::performs_ammi(d, ENV, GEN, REP, Y, verbose = FALSE))
   r <- a$Y
   an <- as.data.frame(r$ANOVA); names(an)[names(an) == "Proportion"] <- "% of GxE"; names(an)[names(an) == "Accumulated"] <- "Cumulative %"
+  pc <- grepl("^PC", an$Source); k <- seq_len(sum(pc)); er <- an[an$Source == "Residuals", ]
+  df_r <- (nlevels(d$GEN) - k) * (nlevels(d$ENV) - k)
+  an$`Df of F_R` <- NA_real_; an$`Df of F_R`[pc] <- df_r
+  an$`F value`[pc] <- rev(cumsum(rev(an$`Sum Sq`[pc]))) / df_r / er$`Mean Sq`
+  an$`Pr(>F)`[pc] <- stats::pf(an$`F value`[pc], df_r, er$Df, lower.tail = FALSE)
+  tot <- an$Source == "Total"; part <- !tot & !pc
+  an$Df[tot] <- sum(an$Df[part]); an$`Sum Sq`[tot] <- sum(an$`Sum Sq`[part]); an$`Mean Sq`[tot] <- an$`Sum Sq`[tot] / an$Df[tot]
+  an <- an[c("Source", "Df", "Sum Sq", "Mean Sq", "Df of F_R", "F value", "Pr(>F)", "% of GxE", "Cumulative %")]
   sc <- as.data.frame(r$model); names(sc)[names(sc) == "Code"] <- "Name"; names(sc)[names(sc) == "Y"] <- "Mean"
-  ix <- tryCatch(as.data.frame(pb_metan(metan::ammi_indexes(a))$Y), error = function(e) NULL)
-  asv <- if (!is.null(ix)) data.frame(Genotype = as.character(ix$GEN), Mean = ix$Y, `Rank: mean` = ix$Y_R, ASV = ix$ASV, `Rank: ASV` = ix$ASV_R,
-                                      `Yield stability index (ssiASV)` = ix$ASV_SSI, check.names = FALSE)
-  list(anova = an, scores = sc, asv = asv, model = a, trait = trait)
+  list(anova = an, n_sig = sum(cumprod(an$`Pr(>F)`[pc] < 0.05)), scores = sc, asv = pb_asv(r), model = a, trait = trait)
+}
+
+# F test of the genotype x environment interaction: additive model (blocks within environments, genotypes) against the
+# model with every genotype x environment mean, fitted as one additive model per environment
+pb_gxe_test <- function(d) {
+  rss <- function(m) c(sum(stats::resid(m)^2), stats::df.residual(m))
+  full <- Reduce(`+`, lapply(split(d, d$ENV), function(x) rss(stats::lm(Y ~ GEN + REP, droplevels(x)))))
+  d$BLK <- interaction(d$ENV, d$REP, drop = TRUE); add <- rss(stats::lm(Y ~ BLK + GEN, d))
+  df <- add[2] - full[2]; f <- (add[1] - full[1]) / df / (full[1] / full[2])
+  list(F = f, df = c(df, full[2]), p = stats::pf(f, df, full[2], lower.tail = FALSE))
 }
 
 # GGE biplot (metan::gge). centering "environment" = GGE; scaling "none" or "sd"; svp: singular value partitioning.
+# gxe_test and cell (genotype x environment means) are for the reading of the biplot: whether there is an interaction at
+# all, and the real correlations between environments.
 pb_gge <- function(data, trait, geno, env, rep, scaling = "none", svp = "symmetrical") {   # PBTools default f = 0.5
   d <- pb_gxe_data(data, trait, geno, env, rep)
   g <- pb_metan(metan::gge(d, ENV, GEN, Y, centering = "environment", scaling = scaling, svp = svp))
@@ -112,7 +151,7 @@ pb_gge <- function(data, trait, geno, env, rep, scaling = "none", svp = "symmetr
   sc <- rbind(data.frame(type = "GEN", Name = r$labelgen, PC1 = r$coordgen[, 1], PC2 = r$coordgen[, 2]),
               data.frame(type = "ENV", Name = r$labelenv, PC1 = r$coordenv[, 1], PC2 = r$coordenv[, 2]))
   list(explained = data.frame(PC = paste0("PC", seq_along(r$varexpl)), `% explained` = r$varexpl, check.names = FALSE),
-       scores = sc, model = g, trait = trait)
+       scores = sc, model = g, gxe_test = pb_gxe_test(d), cell = tapply(d$Y, list(d$GEN, d$ENV), mean), trait = trait)
 }
 
 # WAASB (Olivoto et al. 2019, metan::waasb): BLUP-based stability, the weighted average of the absolute scores of all

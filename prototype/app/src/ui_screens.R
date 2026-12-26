@@ -732,7 +732,7 @@ gxe_get <- list(
   ammi = get_box(
     "อยากแยกและดูรูปแบบของ G×E (ควรมีอย่างน้อย 4–5 สถานที่)",
     list(
-      "ANOVA ของ AMMI: แบ่ง G×E เป็น principal components (PC) พร้อม F test ว่า PC ไหนมีนัยสำคัญ",
+      "ANOVA ของ AMMI: แบ่ง G×E เป็น principal components (PC) พร้อม F_R test ว่า PC ไหนมีนัยสำคัญ",
       "AMMI1 (ค่าเฉลี่ย vs. PC1) และ AMMI2 (PC1 vs. PC2) biplot: พันธุ์ใกล้จุดกำเนิดคือเสถียร พันธุ์กับสถานที่ที่อยู่ทางเดียวกันเข้ากันดี",
       "ดัชนีเสถียรภาพจาก AMMI (เช่น ASV)"
     ),

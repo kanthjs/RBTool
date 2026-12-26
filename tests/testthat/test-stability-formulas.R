@@ -102,3 +102,56 @@ test_that("genotypes called T1, T2, ... keep their names in the MGIDI contributi
   expect_setequal(x$mgidi_contri$GEN, unique(mz$GEN))
   expect_setequal(x$mgidi_dif$VAR, c("KW", "ED", "PH")); expect_setequal(x$mtsi_dif$VAR, c("KW", "ED", "PH"))
 })
+
+test_that("AMMI: F_R test of the terms, and a Total row that counts the interaction once", {
+  x <- pb_ammi(rcb, "Yield", "Genotype", "Env", "Block")
+  a <- x$anova
+  pc <- a[grepl("^PC", a$Source), ]
+  ss <- r * svd(Z)$d[1:10]^2
+  k <- 1:10
+  df <- (p - k) * (q - k)
+  f <- vapply(k, function(i) sum(ss[i:10]), 0) / df / err$`Mean Sq`
+  expect_equal(pc$`Df of F_R`, df)
+  expect_equal(pc$`F value`, f)
+  expect_equal(pc$`Pr(>F)`, pf(f, df, err$Df, lower.tail = FALSE))
+  ge <- a[a$Source == "GEN:ENV", ]
+  expect_equal(c(pc$`F value`[1], pc$`Df of F_R`[1]), c(ge$`F value`, ge$Df)) # PC1: the whole interaction
+  expect_equal(x$n_sig, 7)
+  tot <- a[a$Source == "Total", ]
+  expect_equal(tot$Df, nrow(rcb) - 1)
+  expect_equal(tot$`Sum Sq`, sum((rcb$Yield - mean(rcb$Yield))^2))
+})
+
+test_that("AMMI and the stability statistics run when fewer than two AMMI terms are significant", {
+  set.seed(5)
+  d <- expand.grid(R = 1:2, G = paste0("G", 1:5), E = paste0("E", 1:4))
+  d$Y <- 50 + rnorm(40, 0, 3)
+  s <- pb_stability_stats(d, "Y", "G", "E", "R")$table
+  a <- pb_ammi(d, "Y", "G", "E", "R")
+  expect_equal(a$n_sig, 0)
+  expect_equal(s$Genotype, paste0("G", 1:5))
+  expect_false(anyNA(s))
+  expect_equal(s$`AMMI stability value (ASV)`, a$asv$ASV[match(s$Genotype, a$asv$Genotype)])
+})
+
+test_that("the stability table has the values and ranks of metan::ge_stats", {
+  d <- pb_gxe_data(rcb, "Yield", "Genotype", "Env", "Block")
+  levels(d$GEN) <- sprintf("G%02d", seq_len(nlevels(d$GEN)))   # both sort orders of metan are the same
+  m <- as.data.frame(suppressWarnings(suppressMessages(metan::ge_stats(d, ENV, GEN, REP, Y, verbose = FALSE)))$Y)
+  s <- pb_stability_stats(d, "Y", "GEN", "ENV", "REP")
+  col <- c("Y", "CV", "Ecoval", "Shukla", "bij", "Sij", "R2", "Wi_g", "Pi_a", "ASV", "WAASB")
+  rk <- c("Y_R", "Ecoval_R", "Shukla_R", "Wi_g_R", "Pi_a_R", "ASV_R")
+  o <- match(s$table$Genotype, as.character(m$GEN))
+  expect_equal(unname(as.matrix(s$table[-1])), unname(as.matrix(m[o, col])))
+  expect_equal(unname(as.matrix(s$ranks[-1])), unname(as.matrix(m[o, rk])))
+})
+
+test_that("GGE: the F test of the interaction is that of the analysis of variance, also with missing plots", {
+  for (d in list(rcb, rcb[-c(3, 50, 200), ])) {
+    x <- pb_gge(d, "Yield", "Genotype", "Env", "Block")
+    a <- anova(lm(Yield ~ Env + Env:factor(Block) + Genotype + Genotype:Env, d))["Env:Genotype", ]
+    expect_equal(x$gxe_test$F, a$`F value`)
+    expect_equal(x$gxe_test$p, a$`Pr(>F)`)
+  }
+  expect_equal(unname(x$cell[rownames(M), "E7"]), as.numeric(tapply(d$Yield[d$Env == "E7"], d$Genotype[d$Env == "E7"], mean)[rownames(M)]))
+})
