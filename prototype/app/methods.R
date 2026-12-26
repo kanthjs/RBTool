@@ -14,6 +14,7 @@ method_refs <- c(
   "Paule RC, Mandel J (1982). Consensus values and weighting factors. Journal of Research of the National Bureau of Standards 87(5): 377-385. https://doi.org/10.6028/jres.087.022",
   "Tukey JW (1949). Comparing individual means in the analysis of variance. Biometrics 5(2): 99-114. https://doi.org/10.2307/3001913",
   "Dunnett CW (1955). A multiple comparison procedure for comparing several treatments with a control. Journal of the American Statistical Association 50(272): 1096-1121. https://doi.org/10.1080/01621459.1955.10501294",
+  "Fai AHT, Cornelius PL (1996). Approximate F-tests of multiple degree of freedom hypotheses in generalized least squares analyses of unbalanced split-plot experiments. Journal of Statistical Computation and Simulation 54(4): 363-378. https://doi.org/10.1080/00949659608811740",
   "Duncan DB (1955). Multiple range and multiple F tests. Biometrics 11(1): 1-42. https://doi.org/10.2307/3001478",
   "Fisher RA (1935). The design of experiments. Oliver and Boyd, Edinburgh.",
   "Finlay KW, Wilkinson GN (1963). The analysis of adaptation in a plant-breeding programme. Australian Journal of Agricultural Research 14(6): 742-754. https://doi.org/10.1071/AR9630742",
@@ -200,7 +201,7 @@ method_topics <- list(
       "lme4::VarCorr()",
       "stats::anova()"
     ),
-    refs = c("International Rice", "Cullis BR"),
+    refs = c("International Rice", "Cullis BR", "Fai AHT"),
     p(
       "โมเดลผสมเชิงเส้น (Linear Mixed Model): ประมาณค่าองค์ประกอบความแปรปรวนด้วยวิธี Restricted Maximum Likelihood (REML) ผ่าน ",
       code("lme4::lmer()"),
@@ -213,6 +214,7 @@ method_topics <- list(
         tags$li(strong("ฟังก์ชันที่ใช้: "), "กำหนดพันธุ์เป็น Fixed effect และคำนวณค่าเฉลี่ยปรับแล้วพร้อมค่า SE ด้วย ", code("emmeans::emmeans(m, geno, lmer.df = 'asymptotic')"), " และสกัดค่า SED จาก Covariance Matrix (", code("stats::vcov()"), ")"),
         tags$li(strong("ขจัดอิทธิพลของบล็อก/สภาพแวดล้อม: "), "ในการทดลองจริง แต่ละบล็อกมีความอุดมสมบูรณ์ไม่เท่ากัน ค่าเฉลี่ยทั่วไปอาจทำให้พันธุ์ที่บังเอิญอยู่ในบล็อกที่ดีมีผลผลิตสูงเกินจริง แต่ BLUE จะหักลบอิทธิพลของบล็อกออก ทำให้สะท้อนศักยภาพทางพันธุกรรมที่แท้จริงของพันธุ์"),
         tags$li(strong("รองรับข้อมูลไม่สมดุล (Unbalanced Data / Missing Plots): "), "เมื่อมีแปลงทดลองสูญหายหรือจำนวนซ้ำไม่เท่ากัน ค่าเฉลี่ยทั่วไปจะเกิดความเอนเอียง (bias) แต่ BLUE เป็นตัวประมาณการเชิงเส้นที่ดีที่สุดและไม่อคติ จึงเปรียบเทียบระหว่างพันธุ์ได้อย่างเที่ยงตรงและเป็นธรรม"),
+        tags$li(strong("ทดสอบความแตกต่างระหว่างพันธุ์: "), "ใช้ F test ที่มีองศาอิสระแบบ Satterthwaite (Fai & Cornelius, 1996) ซึ่งเท่ากับ F test ของ ANOVA เมื่อข้อมูลสมดุล"),
         tags$li(strong("รายงานค่าความคลาดเคลื่อนของผลต่าง (SED): "), "รายงานค่าความคลาดเคลื่อนมาตรฐานสำหรับเปรียบเทียบผลต่างระหว่างคู่พันธุ์ (Standard Error of Difference) ช่วยให้การทดสอบความแตกต่าง (Tukey, Dunnett) มีความแม่นยำและถูกต้องตามทฤษฎีสถิติ")
       )
     ),
@@ -231,7 +233,7 @@ method_topics <- list(
         tags$li(strong("ฟังก์ชันที่ใช้: "), "สกัดค่าความแปรปรวนทางพันธุกรรม (σ²g) และความคลาดเคลื่อน (σ²e) ด้วย ", code("lme4::VarCorr()")),
         tags$li(strong("สูตรมาตรฐานฮาร์มอนิก: "), "คำนวณจาก H² = σ²g / (σ²g + σ²e / r) โดย r คือค่าเฉลี่ยฮาร์มอนิกของจำนวนซ้ำต่อพันธุ์ คำนวณผ่านฟังก์ชัน Engine ", code("pb_harmonic()")),
         tags$li(strong("เกณฑ์การแปลผล: "), "H² สูง (> 0.60) พันธุกรรมมีอิทธิพลสูง คัดเลือกได้ผลดี; H² ปานกลาง (0.30–0.60) ควรใช้ข้อมูลหลายสถานที่ช่วยคัดเลือก; H² ต่ำ (< 0.30) สภาพแวดล้อมมีผลมาก ควรเพิ่มจำนวนซ้ำ"),
-        tags$li(strong("ข้อมูลไม่สมดุล (Cullis Heritability): "), "ในกรณีที่มีแปลงทดลองสูญหายเป็นจำนวนมาก การประมาณค่าด้วยวิธีของ Cullis et al. (2006) จากความแปรปรวนของผลต่างระหว่าง BLUP จะมีความเหมาะสมและสะท้อนความแม่นยำในการคัดเลือกได้ดีกว่า แอปนี้ยังไม่คำนวณค่าแบบ Cullis")
+        tags$li(strong("ข้อมูลไม่สมดุล (Cullis Heritability): "), "ในกรณีที่มีแปลงทดลองสูญหายเป็นจำนวนมาก การประมาณค่าด้วยวิธีของ Cullis et al. (2006) จากความแปรปรวนของผลต่างระหว่าง BLUP จะมีความเหมาะสมและสะท้อนความแม่นยำในการคัดเลือกได้ดีกว่า แอปแสดงค่านี้ในคอลัมน์ Heritability (Cullis) ค่าทั้งสองเท่ากันเมื่อข้อมูลสมดุล")
       )
     )
   ),
@@ -286,7 +288,7 @@ method_topics <- list(
       "stats::anova()",
       "stats::predict()"
     ),
-    refs = c("International Rice", "Smith A"),
+    refs = c("International Rice", "Smith A", "Cullis BR", "Fai AHT"),
     p(
       "การวิเคราะห์ข้อมูลหลายสถานที่แบบขั้นตอนเดียว (One-stage analysis) โดยรวมข้อมูลดิบทุกแปลงของทุกสถานที่เข้าสู่โมเดลผสมเดียว ผ่านฟังก์ชัน Engine ",
       code("pb_one_stage()")
@@ -307,7 +309,7 @@ method_topics <- list(
     "Two-stage (mixed model)",
     "met",
     software = c("lme4::lmer()", "emmeans::emmeans()"),
-    refs = c("International Rice", "Smith A", "Möhring J", "Paule RC"),
+    refs = c("International Rice", "Smith A", "Möhring J", "Paule RC", "Fai AHT"),
     p(
       "การวิเคราะห์ข้อมูลหลายสถานที่แบบสองขั้นตอน (Two-stage analysis) เหมาะสำหรับกรณีที่มีสถานที่ทดลองจำนวนมาก หรือความแม่นยำของแต่ละสถานที่ต่างกันมาก ผ่านฟังก์ชัน Engine ",
       code("pb_two_stage()")
@@ -333,14 +335,14 @@ method_topics <- list(
       "multcomp::glht()",
       "multcompView::multcompLetters()"
     ),
-    refs = c("Tukey JW", "Dunnett CW"),
+    refs = c("Tukey JW", "Dunnett CW", "Fai AHT"),
     p(
       "ช่วงความเชื่อมั่นพร้อมกัน (simultaneous confidence intervals) ของผลต่างระหว่างพันธุ์ โดยวิธี Tukey ใช้สำหรับการเปรียบเทียบค่าเฉลี่ยระหว่างพันธุ์ทุกคู่ (Tukey, 1949) ส่วนวิธี Dunnett ใช้สำหรับการเปรียบเทียบค่าเฉลี่ยของพันธุ์ทดสอบกับพันธุ์ควบคุมหรือพันธุ์ตรวจสอบ (Dunnett, 1955) โดยผลต่างระหว่างค่าเฉลี่ยถือว่ามีนัยสำคัญทางสถิติเมื่อช่วงความเชื่อมั่นพร้อมกันของผลต่างไม่ครอบคลุมค่าศูนย์ ",
       "ค่าเริ่มต้น ใช้ ",
       code("emmeans()"),
-      " (Tukey-Kramer, Dunnett แบบประมาณ) ซึ่งเร็ว และเท่ากับวิธี exact เมื่อข้อมูลสมดุล (",
+      " (Tukey-Kramer, Dunnett แบบประมาณ) โดยใช้องศาอิสระของความคลาดเคลื่อน สำหรับ mixed model ใช้องศาอิสระแบบ Satterthwaite (Fai & Cornelius, 1996) ซึ่งเท่ากับของ ANOVA เมื่อข้อมูลสมดุล ส่วนตัวเลือกแบบ PBTools (",
       code("glht()"),
-      ") ",
+      ") ใช้การแจกแจงปกติเหมือนรู้ค่าความแปรปรวนแน่นอน เมื่อมี 2-3 ซ้ำจึงพบความต่างที่ไม่มีจริงราว 10-20% ของการทดลองแทนที่จะเป็น 5% ",
       "ตัวอักษรจัดกลุ่มจาก ",
       code("multcompLetters()"),
       " พันธุ์ที่มีตัวอักษรร่วมกันไม่แตกต่างกัน"

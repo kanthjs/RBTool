@@ -312,8 +312,13 @@ mean_slope_plot <- function(t, title = NULL, size_var = NULL, colour_var = NULL,
     ggplot2::theme_classic(base_size = 12)
 }
 
-# multiplier of the 95% CI: t on the error df for the ANOVA (lm) models, z for the mixed models (asymptotic SE)
-ci_mult <- function(mod) if (!is.null(mod) && inherits(mod, "lm")) stats::qt(0.975, stats::df.residual(mod)) else stats::qnorm(0.975)
+# multiplier of the 95% CI of the genotypes `g`: t on the error df for the ANOVA (lm) models, on the Satterthwaite df of
+# each mean for the mixed models; NA (no intervals) without a model, that is with genotype random, which has no SE
+ci_mult <- function(mod, geno, g) {
+  if (is.null(mod)) return(NA_real_)
+  if (inherits(mod, "lm")) return(stats::qt(0.975, stats::df.residual(mod)))
+  e <- as.data.frame(pb_emm(mod, geno)); stats::qt(0.975, e$df)[match(g, as.character(e[[geno]]))]
+}
 
 # Variance components as shares of the total (stacked bars), one bar per trait (and environment).
 varcomp_plot <- function(vc, title = "Variance components") {

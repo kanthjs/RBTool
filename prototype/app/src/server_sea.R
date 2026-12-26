@@ -35,6 +35,9 @@ per_trait <- function(trait, text) if (length(unique(trait)) < 2) paste(text, co
 # the row with the highest mean of each trait
 top_rows <- function(m) do.call(rbind, lapply(unique(m$Trait), function(t) { x <- m[m$Trait == t, ]; x[which.max(x$Mean), ] }))
 best_text <- function(m) { b <- top_rows(m); per_trait(b$Trait, sprintf("%s (%s%s)", b$Genotype, vapply(b$Mean, fmt_n, ""), if (is.null(b$Environment)) "" else paste0(", ", b$Environment))) }
+# notes under the tables of the mixed models, for this screen and the multi-environment screen
+h2_note <- "Heritability: the usual formula (Methods page), which assumes a balanced trial. Heritability (Cullis): 1 - mean variance of a difference of two BLUPs / (2 x genotype variance) (Cullis et al. 2006); the two agree for balanced data, use Cullis when plots are missing."
+f_note <- "Wald F test with Satterthwaite degrees of freedom (Fai & Cornelius 1996); for balanced data it is the F test of the analysis of variance. PBTools does not give it."
 sea_thai <- function(r) {
   s <- r$summary; n_env <- if (is.null(s$Environment)) 1 else length(unique(s$Environment))
   g <- col_lab("sea", "geno", "พันธุ์"); e <- col_lab("sea", "env", "สถานที่"); b <- col_lab("sea", "block", "บล็อก")
@@ -51,8 +54,8 @@ sea_thai <- function(r) {
             paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, sig, nrow(s), if (n_env > 1) paste0(e, "/ลักษณะ") else "ลักษณะ", min(s$Heritability), max(s$Heritability))
   } else {
     m <- r$means; sed <- tapply(s$`Average SED`, factor(s$Trait, unique(s$Trait)), mean)
-    sprintf("วิเคราะห์ %s ด้วย linear mixed model แผนการทดลองแบบ %s โดยให้ %s เป็น fixed effect ได้ค่าเฉลี่ยปรับแล้ว (BLUE) ของ %d %s ค่าเฉลี่ยสูงสุดคือ %s ค่า SED เฉลี่ย %s ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
-            paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, length(unique(m$Genotype)), g, best_text(m),
+    sprintf("วิเคราะห์ %s ด้วย linear mixed model แผนการทดลองแบบ %s โดยให้ %s เป็น fixed effect %s แตกต่างกันอย่างมีนัยสำคัญ (F test, p < 0.05) %d จาก %d %s ได้ค่าเฉลี่ยปรับแล้ว (BLUE) ของ %d %s ค่าเฉลี่ยสูงสุดคือ %s ค่า SED เฉลี่ย %s ใช้แท็บ Mean comparison เพื่อเปรียบเทียบ %s",
+            paste(unique(s$Trait), collapse = ", "), pb_designs[[r$design]], g, g, sum(r$ftest$`Pr(>F)` < 0.05, na.rm = TRUE), nrow(s), if (n_env > 1) paste0(e, "/ลักษณะ") else "ลักษณะ", length(unique(m$Genotype)), g, best_text(m),
             per_trait(names(sed), vapply(sed, fmt_n, "")), g)
   }
 }
@@ -66,10 +69,12 @@ output$sea_results <- renderUI({
     result_card("Descriptive statistics", html_table(fmt_df(r$descriptive)), copy = "cp_sea_desc",
       p(class = "text-muted small mb-0", "Raw data of each trait, by environment, as PBTools (DescriptiveStatistics).")),
     result_card("Summary by environment", html_table(fmt_df(s)), copy = "cp_sea_sum",
-      if (identical(r$method, "anova")) p(class = "text-muted small mb-0", "CV = sqrt(error mean square) / grand mean x 100. LSD (5%) = t(0.975, error df) x average SED; with missing plots the SED differs between pairs.")),
+      if (identical(r$method, "anova")) p(class = "text-muted small mb-0", "CV = sqrt(error mean square) / grand mean x 100. LSD (5%) = t(0.975, error df) x average SED; with missing plots the SED differs between pairs.")
+      else if (isTRUE(r$random)) p(class = "text-muted small mb-0", h2_note)),
     if (!is.null(r$anova)) result_card("Analysis of variance", html_table(fmt_df(r$anova)), copy = "cp_sea_aov",
       p(class = "text-muted small mb-0", "RCBD, blocks and genotypes fixed (stats::lm, sequential sums of squares: block first).")),
     result_card(if (isTRUE(r$random)) "Predicted genotype values (BLUPs)" else if (identical(r$method, "anova")) "Genotype means and SE" else "Adjusted genotype means (BLUEs) and SE", html_table(fmt_df(r$means)), copy = "cp_sea_means"),
+    if (!is.null(r$ftest)) result_card("F test of the genotypes", html_table(fmt_df(r$ftest)), copy = "cp_sea_f", p(class = "text-muted small mb-0", f_note)),
     if (!is.null(r$varcomp)) result_card("Variance components", html_table(fmt_df(r$varcomp)), copy = "cp_sea_vc"),
     if (!is.null(r$lrt)) result_card("Likelihood ratio test of the genotype variance", html_table(fmt_df(r$lrt)),
       p(class = "text-muted small mb-0", "REML fits with and without the genotype term, as PBTools (lme4 anova, refit = FALSE). P: a variance cannot be below 0, so the p-value is half that of the chi-square test with 1 df (Self & Liang 1987; Stram & Lee 1994). P (chi-square) is the value of PBTools.")),
@@ -80,6 +85,7 @@ copy_btn("cp_sea_desc", function() tsv(fmt_df(rv$sea$descriptive)), "descriptive
 copy_btn("cp_sea_sum", function() tsv(fmt_df(rv$sea$summary)), "summary table")
 copy_btn("cp_sea_means", function() tsv(fmt_df(rv$sea$means)), "means")
 copy_btn("cp_sea_aov", function() tsv(fmt_df(rv$sea$anova)), "ANOVA table")
+copy_btn("cp_sea_f", function() tsv(fmt_df(rv$sea$ftest)), "F test")
 copy_btn("cp_sea_vc", function() tsv(fmt_df(rv$sea$varcomp)), "variance components")
 
 sea_pw <- pw_server("sea", reactive(rv$sea), reactive(rv$sea_set$sea_geno))   # the column of the last run, not the picker
@@ -100,7 +106,7 @@ sea_plot_obj <- reactive({
     mk <- c(k, paste(k, "| 1")); x <- sea_pw()
     lt <- if (!is.null(x$letters)) x$letters[x$letters$Model %in% mk, ]
     mod <- r$models[[intersect(mk, names(r$models))[1] %||% ""]]
-    return(means_dot_plot(m, lt, xlab, k, input$sea_err %||% "se", ci_mult(mod), method = x$type))
+    return(means_dot_plot(m, lt, xlab, k, input$sea_err %||% "se", if (identical(input$sea_err, "ci")) ci_mult(mod, rv$sea_set$sea_geno, m$Genotype), method = x$type))
   }
   m$Genotype <- factor(m$Genotype, levels = m$Genotype[order(m$Mean)])
   p <- ggplot2::ggplot(m, ggplot2::aes(Genotype, Mean)) + ggplot2::geom_col(fill = brand[["main"]], alpha = .85, width = .7) + ggplot2::coord_flip() +
@@ -113,12 +119,12 @@ sea_diag_fn <- diag_server("sea", reactive(rv$sea))
 output$sea_data <- renderUI(data_preview_ui(sea_dat()$d))
 
 sea_tables <- function() { r <- rv$sea; req(r); x <- sea_pw()
-  Filter(Negate(is.null), list(`Descriptive statistics` = r$descriptive, Summary = r$summary, ANOVA = r$anova, Means = r$means, `Variance components` = r$varcomp, LRT = r$lrt, SED = r$sed,
+  Filter(Negate(is.null), list(`Descriptive statistics` = r$descriptive, Summary = r$summary, ANOVA = r$anova, Means = r$means, `Variance components` = r$varcomp, LRT = r$lrt, `F test` = r$ftest, SED = r$sed,
                                `Pairwise comparisons` = x$table, `Letter groups` = x$letters, `Comparison statistics` = x$stats)) }
 output$dl_sea_xlsx <- downloadHandler("pbtools_single_environment.xlsx", function(file) write_xlsx_tables(sea_tables(), file))
 output$dl_sea_doc <- downloadHandler("pbtools_single_environment_report.doc", function(file) {
   r <- rv$sea; req(r)
-  make_report(file, "Single-environment analysis", rv$sea_name, rv$sea_set, paste0(method_text("sea", r), compare_text(sea_pw(), r$random)), sea_tables(),
+  make_report(file, "Single-environment analysis", rv$sea_name, rv$sea_set, paste0(method_text("sea", r), compare_text(sea_pw(), r$random, mixed = !identical(r$method, "anova"))), sea_tables(),
               summary = sub(" ใช้แท็บ Mean comparison .*$", "", sea_thai(r)), warnings = run_warnings("sea", sea_pw()),
               plot = tryCatch(with_font("sea", sea_plot_obj()), error = function(e) NULL), diag = sea_diag_fn,
               pkgs = c(if (!identical(r$method, "anova")) "lme4", if (!isTRUE(r$random)) "emmeans", compare_pkgs(sea_pw())))

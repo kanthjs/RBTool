@@ -50,7 +50,7 @@ met_thai <- function(r) {
                                                            ifelse(ge$P < 0.0001, "< 0.0001", paste("=", formatC(ge$P, format = "f", digits = 4)))))) else "",
          if (isTRUE(r$random) && identical(i$Weight[1], "1/SE^2")) " ไม่รายงานอัตราพันธุกรรม เพราะการถ่วงน้ำหนัก 1/SE² ทำให้ค่านี้ขึ้นกับหน่วยของข้อมูล" else
          if (isTRUE(r$random)) sprintf(" ค่าอัตราพันธุกรรมรวมทุกสถานที่ = %s", per_trait(i$Trait, sprintf("%.2f", i$Heritability))) else
-           { best <- top_rows(r$geno); sprintf(" %s ที่มีค่าเฉลี่ยรวมสูงสุดคือ %s", g, per_trait(best$Trait, sprintf("%s (%s)", best$Genotype, vapply(best$Mean, fmt_n, "")))) })
+           { best <- top_rows(r$geno); f <- r$ftest$`Pr(>F)`; sprintf(" %s %s (F test) %s ที่มีค่าเฉลี่ยรวมสูงสุดคือ %s", g, per_trait(r$ftest$Trait, sprintf("%s (p %s)", ifelse(f < 0.05, "แตกต่างกันอย่างมีนัยสำคัญ", "ไม่แตกต่างกันอย่างมีนัยสำคัญ"), ifelse(f < 0.0001, "< 0.0001", paste("=", formatC(f, format = "f", digits = 4))))), g, per_trait(best$Trait, sprintf("%s (%s)", best$Genotype, vapply(best$Mean, fmt_n, "")))) })
 }
 # warnings on the weights 1/SE^2, for the screen and the Word report
 met_weight_warnings <- function(r) if (identical(r$info$Weight[1], "1/SE^2")) c(
@@ -70,7 +70,8 @@ output$met_results <- renderUI({
         else "Stage-1 means of all environments together, as PBTools (DescriptiveStatistics).")),
     result_card("Summary", html_table(fmt_df(r$info)),
       if (!is.null(r$anova)) p(class = "text-muted small mb-0", sprintf("CV = sqrt(pooled error MS) / grand mean x 100. LSD (5%%) = t x average SED of the genotype means, with the error term of the genotype F test (%s).",
-                                                                       if (isTRUE(r$env_random)) "genotype x environment" else "pooled error"))),
+                                                                       if (isTRUE(r$env_random)) "genotype x environment" else "pooled error"))
+      else if (!is.null(r$info$`Heritability (Cullis)`) && isTRUE(r$random)) p(class = "text-muted small mb-0", h2_note)),
     if (!is.null(r$anova)) result_card("Combined analysis of variance", html_table(fmt_df(r$anova)), copy = "cp_met_aov",
       p(class = "text-muted small mb-0", if (isTRUE(r$env_random)) "Environments random: Environment is tested against Replicate within environment, Genotype against Genotype x Environment (expected mean squares of the mixed model; Gomez & Gomez 1984). stats::lm, sequential sums of squares."
         else "Environments fixed: every term is tested against the pooled error. stats::lm, sequential sums of squares.")),
@@ -79,8 +80,10 @@ output$met_results <- renderUI({
     result_card(if (isTRUE(r$random)) "Genotype BLUPs across environments" else if (!is.null(r$anova)) "Genotype means across environments and SE" else "Genotype means across environments (BLUEs) and SE", html_table(fmt_df(r$geno)), copy = "cp_met_geno"),
     result_card("Environment means", html_table(fmt_df(r$env))),
     if (!is.null(r$varcomp)) result_card("Variance components", html_table(fmt_df(r$varcomp))),
+    if (!is.null(r$ftest)) result_card("F test of the genotypes", html_table(fmt_df(r$ftest)), p(class = "text-muted small mb-0", f_note)),
     if (!is.null(r$lrt)) result_card("Likelihood ratio tests", html_table(fmt_df(r$lrt)),
-      p(class = "text-muted small mb-0", "Each term is tested by dropping it from the model: REML fits for random terms; ML refit for the fixed genotype term. P of the random terms: a variance cannot be below 0, so the p-value is half that of the chi-square test with 1 df (Self & Liang 1987; Stram & Lee 1994). P (chi-square) is the value of PBTools.")),
+      p(class = "text-muted small mb-0", "Each term is tested by dropping it from the model: REML fits for random terms; ML refit for the fixed genotype term. P of the random terms: a variance cannot be below 0, so the p-value is half that of the chi-square test with 1 df (Self & Liang 1987; Stram & Lee 1994). P (chi-square) is the value of PBTools.",
+        if (!isTRUE(r$random)) " For the fixed genotypes use the F test above: the chi-square test is meant for many environments and finds differences too often with few.")),
     if (!is.null(gewide)) result_card(sprintf("Genotype x environment means (%s)", r$genoenv$Trait[1]), html_table(fmt_df(gewide)), copy = "cp_met_ge",
       p(class = "text-muted small mb-0", if (!is.null(r$anova)) "Arithmetic means of each genotype in each environment." else "Model predictions without the block terms, as PBTools.")),
     if (!is.null(r$stage1)) result_card("Stage-1 table (input of stage 2)", html_table(fmt_df(r$stage1))),
@@ -115,7 +118,7 @@ met_plot_obj <- reactive({
       x <- met_pw(); tr <- g$Trait[1]
       lt <- if (!is.null(x$letters)) x$letters[x$letters$Model == tr, ]
       return(means_dot_plot(g, lt, if (isTRUE(r$random)) "BLUP across environments" else if (identical(r$method, "combined ANOVA")) "Mean across environments" else "Mean across environments (BLUE)",
-                            tr, input$met_err %||% "se", ci_mult(r$models[[tr]]), method = x$type))
+                            tr, input$met_err %||% "se", if (identical(input$met_err, "ci")) ci_mult(r$models[[tr]], met_geno_col(), g$Genotype), method = x$type))
     }
     g$Genotype <- factor(g$Genotype, levels = g$Genotype[order(g$Mean)])
     p <- ggplot2::ggplot(g, ggplot2::aes(Genotype, Mean)) + ggplot2::geom_col(fill = brand[["main"]], alpha = .85, width = .7) + ggplot2::coord_flip() +
@@ -130,11 +133,11 @@ output$met_data <- renderUI(data_preview_ui(met_dat()$d))
 
 met_tables <- function() { r <- rv$met; req(r); x <- met_pw()
   Filter(Negate(is.null), list(`Descriptive statistics` = r$descriptive, Summary = r$info, ANOVA = r$anova, `Bartlett test` = r$bartlett, `Error MS by site` = r$errors, `Genotype means` = r$geno, `Environment means` = r$env, `Variance components` = r$varcomp,
-                               LRT = r$lrt, `GxE means` = r$genoenv, `Stage-1 table` = r$stage1, `Pairwise comparisons` = x$table, `Letter groups` = x$letters, `Comparison statistics` = x$stats)) }
+                               LRT = r$lrt, `F test` = r$ftest, `GxE means` = r$genoenv, `Stage-1 table` = r$stage1, `Pairwise comparisons` = x$table, `Letter groups` = x$letters, `Comparison statistics` = x$stats)) }
 output$dl_met_xlsx <- downloadHandler("pbtools_multi_environment.xlsx", function(file) write_xlsx_tables(met_tables(), file))
 output$dl_met_doc <- downloadHandler("pbtools_multi_environment_report.doc", function(file) {
   r <- rv$met; req(r)
-  make_report(file, paste("Multi-environment analysis,", r$method), rv$met_name, rv$met_set, paste0(method_text("met", r), compare_text(met_pw(), r$random)), met_tables(),
+  make_report(file, paste("Multi-environment analysis,", r$method), rv$met_name, rv$met_set, paste0(method_text("met", r), compare_text(met_pw(), r$random, mixed = !identical(r$method, "combined ANOVA"))), met_tables(),
               summary = met_thai(r), warnings = c(unname(met_weight_warnings(r)), run_warnings("met", met_pw())),
               plot = tryCatch(with_font("met", met_plot_obj()), error = function(e) NULL), diag = met_diag_fn, pkgs = c(if (!identical(r$method, "combined ANOVA")) "lme4", if (!isTRUE(r$random) || !identical(r$method, "one-stage")) "emmeans", compare_pkgs(met_pw())))
 })

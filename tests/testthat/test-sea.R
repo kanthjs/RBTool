@@ -60,10 +60,13 @@ test_that("pb_pairwise matches pinned values for Tukey and Dunnett (multcomp & e
     expect_equal(pw_mc$table$Difference, ref$mc$Difference, tolerance = 1e-6)
     expect_equal(pw_mc$table$Lower, ref$mc$Lower, tolerance = 1e-3)
     expect_equal(pw_mc$table$Upper, ref$mc$Upper, tolerance = 1e-3)
-    expect_equal(pw_em$table, ref$em, tolerance = 1e-6)
-    # the letters are ordered by mean since 2026-12-26 (the pinned ones by name): the same pairs must share a letter
+    # the default intervals have the error df since 2026-12-26; the pinned ones the normal distribution, so they are narrower
+    expect_equal(pw_em$table[1:4], ref$em[1:4], tolerance = 1e-6)
+    expect_true(all(pw_em$table$Lower < ref$em$Lower & pw_em$table$Upper > ref$em$Upper))
+    expect_true(all(ref$em$Significant[pw_em$table$Significant]))
+    # the letters are ordered by mean since 2026-12-26 (the pinned ones by name): pairs that shared a letter still do
     share <- function(l) { l <- l[order(l$Genotype), ]; g <- strsplit(l$Group, ""); outer(seq_along(g), seq_along(g), Vectorize(function(i, j) any(g[[i]] %in% g[[j]]))) }
-    if (ty == "Tukey") { expect_setequal(pw_em$letters$Genotype, ref$letters$Genotype); expect_equal(share(pw_em$letters), share(ref$letters)) }
+    if (ty == "Tukey") { expect_setequal(pw_em$letters$Genotype, ref$letters$Genotype); expect_true(all(share(pw_em$letters) | !share(ref$letters))) }
     else expect_null(pw_em$letters)
   }
 })

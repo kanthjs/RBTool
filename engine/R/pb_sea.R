@@ -2,7 +2,8 @@
 # Model per trait and environment, fitted with lme4 (REML), with the design terms PBTools uses for each of its seven
 # designs. Genotype fixed: BLUEs and their SE from emmeans. Genotype random: BLUPs (intercept + random effect, as
 # PBTools reports them), a likelihood ratio test of the genotype variance (REML fits, lme4 anova) and the PBTools
-# heritability H2 = s2g / (s2g + s2e / r), r = harmonic mean of the number of replicates per genotype.
+# heritability H2 = s2g / (s2g + s2e / r), r = harmonic mean of the number of replicates per genotype; beside it the
+# heritability of Cullis et al. (2006). With genotype fixed, an F test of the genotypes, which PBTools does not give.
 
 pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep = NULL, env = NULL,
                    random = FALSE, exclude_check = FALSE, check_list = NULL) {
@@ -16,17 +17,17 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
   desc <- pb_descriptive(data, traits, env)
   if (is.null(env)) { env <- ".env"; data[[env]] <- "1" }
   data[[env]] <- pb_factor(data[[env]])
-  skipped <- pb_skipped_envs(data, traits, env)
+  skipped <- pb_skipped_envs(data, traits, env, constant = TRUE)
   exclude_check <- isTRUE(exclude_check) && random && design %in% c("AugRCB", "AugLS")
 
-  out <- list(summary = list(), varcomp = list(), lrt = list(), means = list(), diag = list(), formulas = list(), models = list(), sed = list())
+  out <- list(summary = list(), varcomp = list(), lrt = list(), ftest = list(), means = list(), diag = list(), formulas = list(), models = list(), sed = list())
   for (tr in traits) for (e in levels(data[[env]])) {
     d <- data[which(data[[env]] == e), , drop = FALSE]
     n_read <- nrow(d)
     d[[tr]] <- pb_num(d[[tr]])
     d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, block, column, rep)) d[[v]] <- pb_factor(d[[v]])
-    if (!nrow(d)) next   # not measured here; named in `skipped`
+    if (!nrow(d) || pb_constant(d[[tr]])) next   # not measured here or all plots alike; named in `skipped`
     if (nrow(d) < 3 || nlevels(d[[geno]]) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
     pb_need_levels(d, c(block, column, rep), if (env != ".env") e)
     if (design == "RCB") pb_need_error_df(d, geno, block, if (env != ".env") e)
@@ -58,13 +59,14 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
       vc <- pb_varcomp(m)
       s2g <- vc$Variance[vc$Group == gterm]; s2e <- vc$Variance[vc$Group == "Residual"]
       h2 <- s2g / (s2g + s2e / reps)
+      h2c <- pb_h2_cullis(m, gterm, if (exclude_check) function(l) !startsWith(l, "0:"))
       lr <- pb_lrt(m0, m, refit = FALSE, label = "Genotype")
       bl <- pb_blup(m, gterm)
       if (exclude_check) { bl <- bl[!startsWith(bl$Genotype, "0:"), ]; bl$Genotype <- sub(":0$", "", bl$Genotype) }
       out$lrt[[key]] <- cbind(Trait = tr, Environment = e, lr)
       out$means[[key]] <- cbind(Trait = tr, Environment = e, bl)
       out$summary[[key]] <- data.frame(Trait = tr, Environment = e, `N read` = n_read, `N used` = nrow(d), Reps = reps,
-        `Genotype variance` = s2g, `Error variance` = s2e, Heritability = h2, `LRT p-value` = lr$P[2], check.names = FALSE)
+        `Genotype variance` = s2g, `Error variance` = s2e, Heritability = h2, `Heritability (Cullis)` = h2c, `LRT p-value` = lr$P[2], check.names = FALSE)
     } else {
       f1 <- paste(y, "~ 1 +", g, "+", paste(terms, collapse = " + "))
       m <- pb_fit(f1, d)
@@ -75,6 +77,7 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
       V <- stats::vcov(emm); vv <- diag(V); sed <- sqrt(outer(vv, vv, "+") - 2 * V)[upper.tri(V)]
       out$means[[key]] <- cbind(Trait = tr, Environment = e, bl)
       out$models[[key]] <- m
+      out$ftest[[key]] <- cbind(Trait = tr, Environment = e, pb_geno_f(m, geno))
       out$sed[[key]] <- data.frame(Trait = tr, Environment = e, Minimum = min(sed), Average = mean(sed), Maximum = max(sed))
       out$summary[[key]] <- data.frame(Trait = tr, Environment = e, `N read` = n_read, `N used` = nrow(d), Reps = reps,
         `Error variance` = vc$Variance[vc$Group == "Residual"], `Average SED` = mean(sed), check.names = FALSE)
@@ -83,19 +86,26 @@ pb_sea <- function(data, traits, geno, design = "RCB", block, column = NULL, rep
     out$diag[[key]] <- pb_diag_frame(m, tr, e)
     out$formulas[[key]] <- gsub("`", "", f1)
   }
-  res <- lapply(out[c("summary", "varcomp", "lrt", "means", "diag", "sed")], pb_bind)
+  res <- lapply(out[c("summary", "varcomp", "lrt", "ftest", "means", "diag", "sed")], pb_bind)
   res$models <- out$models; res$formulas <- unlist(out$formulas); res$descriptive <- desc
   res$random <- random; res$design <- design; res$single_env <- identical(env, ".env")
-  if (res$single_env) for (k in c("summary", "varcomp", "lrt", "means", "diag", "sed")) if (!is.null(res[[k]])) res[[k]]$Environment <- NULL
+  if (res$single_env) for (k in c("summary", "varcomp", "lrt", "ftest", "means", "diag", "sed")) if (!is.null(res[[k]])) res[[k]]$Environment <- NULL
   res$missing <- c(skipped, pb_missing_notes(res$summary))
   res
 }
 
 # Notes on the environments without values of a trait; stops when a trait has no values at all
-pb_skipped_envs <- function(data, traits, env) unlist(lapply(traits, function(tr) {
+pb_skipped_envs <- function(data, traits, env, constant = FALSE) unlist(lapply(traits, function(tr) {
   if (all(is.na(pb_num(data[[tr]])))) stop(sprintf("Column %s has no numbers.", tr), call. = FALSE)
-  pb_empty_env_notes(data, tr, env)
+  c(pb_empty_env_notes(data, tr, env), if (constant) pb_constant_env_notes(data, tr, env))
 }))
+# An environment where every plot has the same value (e.g. a disease score of 0 everywhere) has no variance to analyse
+pb_constant <- function(y) { y <- y[!is.na(y)]; length(y) > 2 && diff(range(y)) == 0 }
+pb_constant_env_notes <- function(data, tr, env) {
+  s <- split(pb_num(data[[tr]]), data[[env]]); s <- s[vapply(s, function(y) any(!is.na(y)), NA)]; same <- vapply(s, pb_constant, NA)
+  if (all(same)) stop(sprintf("All values of %s are the same%s, so there is nothing to compare.", tr, if (length(s) > 1) " within every environment" else ""), call. = FALSE)
+  if (any(same)) sprintf("%s has the same value in every plot of %s; %s left out of this analysis.", tr, paste(names(s)[same], collapse = ", "), if (sum(same) > 1) "they were" else "it was")
+}
 
 # Standard (fixed-effect) analysis of variance of an RCBD, per trait and environment: y = block + genotype + error,
 # fitted with stats::lm (blocks fixed), sequential sums of squares (stats::anova; block first, so genotype is adjusted
@@ -108,13 +118,13 @@ pb_sea_anova <- function(data, traits, geno, block, env = NULL) {
   desc <- pb_descriptive(data, traits, env)
   if (is.null(env)) { env <- ".env"; data[[env]] <- "1" }
   data[[env]] <- pb_factor(data[[env]])
-  skipped <- pb_skipped_envs(data, traits, env)
+  skipped <- pb_skipped_envs(data, traits, env, constant = TRUE)
   out <- list(summary = list(), anova = list(), means = list(), diag = list(), formulas = list(), models = list(), sed = list())
   for (tr in traits) for (e in levels(data[[env]])) {
     d <- data[which(data[[env]] == e), , drop = FALSE]; n_read <- nrow(d)
     d[[tr]] <- pb_num(d[[tr]]); d <- d[!is.na(d[[tr]]), , drop = FALSE]
     for (v in c(geno, block)) d[[v]] <- pb_factor(d[[v]])
-    if (!nrow(d)) next   # not measured here; named in `skipped`
+    if (!nrow(d) || pb_constant(d[[tr]])) next   # not measured here or all plots alike; named in `skipped`
     if (nrow(d) < 3 || nlevels(d[[geno]]) < 2) stop(sprintf("Too few observations of %s in environment %s.", tr, e), call. = FALSE)
     pb_need_levels(d, block, if (env != ".env") e)
     pb_need_error_df(d, geno, block, if (env != ".env") e)
